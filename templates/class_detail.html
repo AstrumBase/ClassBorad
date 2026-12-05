@@ -1,0 +1,319 @@
+{% extends "base.html" %}
+{% set m_back = url_for('index') %}
+{% set m_title = klass["name"] %}
+{% block title %}{{ klass["name"] }}{% endblock %}
+{% block content %}
+{% include "_class_header.html" %}
+
+<section id="notices">
+  {% if total_notices %}
+    <div class="notice-filter-row">
+      <div class="tag-filter-bar" role="navigation" aria-label="按标签筛选通知">
+        <a class="tag-filter-chip {{ 'is-active' if active_tag == 'all' }}"
+           href="{{ url_for('class_detail', class_id=klass['id']) }}#notices">
+          全部<span>{{ total_notices }}</span>
+        </a>
+        {% for key, label in notice_tags %}
+          {% if tag_counts.get(key) %}
+            <a class="tag-filter-chip {{ 'is-active' if active_tag == key }}"
+               href="{{ url_for('class_detail', class_id=klass['id'], tag=key) }}#notices">
+              <i class="tag-dot tag-{{ key }}"></i>{{ label }}<span>{{ tag_counts.get(key) }}</span>
+            </a>
+          {% endif %}
+        {% endfor %}
+      </div>
+      <div class="search-box notice-quick-search">
+        <svg class="search-icon" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+        <input type="search" id="notice-quick-search" placeholder="本页筛选通知…" autocomplete="off" aria-label="按关键词筛选本页通知">
+      </div>
+    </div>
+  {% endif %}
+
+  {% if notices %}
+    <div class="notice-list">
+      {% for notice in notices %}
+        {% set is_my_rejected = notice.my_submission and notice.my_submission.review_status == 'rejected' %}
+        <article id="notice-{{ notice.id }}" class="notice deadline-{{ notice.deadline_state }}{{ ' is-rejected' if is_my_rejected }}">
+          <div class="notice-date">
+            {% if notice.deadline %}
+              <span class="notice-date-day">{{ notice.deadline_display[5:10] }}</span>
+              <span class="notice-date-time">{{ notice.deadline_display[11:] }}</span>
+            {% else %}
+              <span class="notice-date-none">无截止</span>
+            {% endif %}
+          </div>
+
+          <div class="notice-body">
+            <div class="notice-head">
+              <div class="notice-title-wrap">
+                <span class="tag-pill tag-{{ notice.tag }}">{{ notice.tag_label }}</span>
+                <h3>{{ notice.title }}</h3>
+              </div>
+              <div class="notice-tags">
+                {% if notice.is_targeted %}
+                  {% if klass["role"] == "admin" %}
+                    <span class="sub-tag is-target">定向 · {{ notice.target_count }} 人</span>
+                  {% else %}
+                    <span class="sub-tag is-target-me">定向给你</span>
+                  {% endif %}
+                {% endif %}
+                {% if notice.has_external_form %}
+                  <span class="sub-tag is-form plat-{{ notice.external_form_platform[0] }}">{{ notice.external_form_platform[1] }}</span>
+                {% endif %}
+                {% if notice.has_inapp_form %}
+                  <span class="sub-tag is-form">在线填表</span>
+                {% endif %}
+                {% if notice.require_submission %}
+                  {% if notice.my_submission %}
+                    <span class="sub-tag review-{{ notice.my_submission.review_status }}">
+                      {% if notice.my_submission.review_status == 'approved' %}
+                        审核通过
+                      {% elif notice.my_submission.review_status == 'rejected' %}
+                        已打回 · 需重交
+                      {% else %}
+                        已交待审{% if notice.my_submission.file_count %}（{{ notice.my_submission.file_count }} 附件）{% endif %}
+                      {% endif %}
+                    </span>
+                  {% else %}
+                    <span class="sub-tag is-req">需交：{{ notice.submission_type_labels|join(' / ') }}</span>
+                  {% endif %}
+                {% endif %}
+                {% if notice.deadline %}
+                  <span class="due-tag due-{{ notice.deadline_state }}">{{ notice.deadline_label }}</span>
+                {% endif %}
+                {% if notice.todo_status_name %}
+                  <span class="status-tag status-{{ notice.my_todo_status }}">我：{{ notice.todo_status_name }}</span>
+                {% endif %}
+              </div>
+            </div>
+
+            {% if notice.my_submission and notice.my_submission.review_status == 'rejected' %}
+              <div class="reject-banner" role="alert">
+                <div class="reject-banner-main">
+                  <svg class="reject-banner-ico" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.2 14.2 13H1.8L8 2.2z"/><path d="M8 6.4v3.1M8 11.4h.01"/></svg>
+                  <div>
+                    <strong>你的提交已被班委驳回，需修改重交</strong>
+                    <p>驳回原因：{{ notice.my_submission.review_note or "请按要求修改后重新提交" }}</p>
+                  </div>
+                </div>
+                <a class="reject-cta-btn" href="{{ url_for('class_admin.submit_notice', class_id=klass['id'], notice_id=notice.id) }}">立即修改重交 →</a>
+              </div>
+            {% endif %}
+
+            {% if notice.is_targeted and klass["role"] == "admin" and notice.target_members %}
+              <details class="target-roster-bar">
+                <summary>定向可见名单（仅以下 {{ notice.target_count }} 位成员与管理员可见）</summary>
+                <div class="target-roster-chips">
+                  {% for tm in notice.target_members %}
+                    <span>{{ tm.name }}<small>{{ tm.student_id }}</small></span>
+                  {% endfor %}
+                </div>
+              </details>
+            {% endif %}
+
+            {% if notice.action_guide_steps %}
+              <div class="action-guide-card">
+                <div class="action-guide-head">
+                  <strong>操作提示</strong>
+                  <small>共 {{ notice.action_guide_steps|length }} 步</small>
+                </div>
+                <ol class="action-guide-list">
+                  {% for step in notice.action_guide_steps %}
+                    <li>{{ step }}</li>
+                  {% endfor %}
+                </ol>
+              </div>
+            {% endif %}
+
+            <div class="notice-content">{{ notice.content }}</div>
+
+            {% if notice.has_external_form %}
+              <div class="external-form-card">
+                <div class="external-form-info">
+                  <span class="form-plat-badge plat-{{ notice.external_form_platform[0] }}">{{ notice.external_form_platform[1] }}</span>
+                  <div class="external-form-meta">
+                    <strong>{{ notice.external_form_title or "在线报名 / 登记表格" }}</strong>
+                    <small>点击打开外部文档填写，填完可点右侧按钮同步完成状态</small>
+                  </div>
+                </div>
+                <div class="external-form-ops">
+                  <a class="button button-primary button-sm" href="{{ notice.external_form_url }}" target="_blank" rel="noopener">打开去填写 ↗</a>
+                  {% if not notice.require_submission %}
+                    <form method="post" action="{{ url_for('class_admin.confirm_notice_done', class_id=klass['id'], notice_id=notice.id) }}">
+                      {% if notice.my_todo_status == 'done' %}
+                        <input type="hidden" name="action" value="undo">
+                        <button type="submit" class="button button-ghost button-sm is-form-done" title="点击可取消完成标记">✓ 已确认填表</button>
+                      {% else %}
+                        <input type="hidden" name="action" value="done">
+                        <button type="submit" class="button button-ghost button-sm">我已填完，标记完成</button>
+                      {% endif %}
+                    </form>
+                  {% endif %}
+                </div>
+              </div>
+            {% endif %}
+
+            {% if notice.attachments %}
+              <div class="notice-attachments">
+                <span class="notice-att-label">通知附件 / 模板（{{ notice.attachments|length }}）</span>
+                <ul class="notice-att-list">
+                  {% for att in notice.attachments %}
+                    <li>
+                      {% if att.file_kind == "image" %}
+                        <a class="notice-att-item is-img" href="{{ url_for('class_admin.serve_notice_attachment', att_id=att.id) }}" target="_blank" rel="noopener">
+                          <img src="{{ url_for('class_admin.serve_notice_attachment', att_id=att.id) }}" alt="{{ att.orig_name }}" loading="lazy">
+                          <span class="notice-att-name">{{ att.orig_name }}</span>
+                          <small>{{ att.size_display }}</small>
+                        </a>
+                      {% else %}
+                        <a class="notice-att-item" href="{{ url_for('class_admin.serve_notice_attachment', att_id=att.id, download=1) }}">
+                          <span class="doc-badge">附件</span>
+                          <span class="notice-att-name">{{ att.orig_name }}</span>
+                          <small>{{ att.size_display }}</small>
+                          <em class="notice-att-dl">下载</em>
+                        </a>
+                      {% endif %}
+                    </li>
+                  {% endfor %}
+                </ul>
+              </div>
+            {% endif %}
+
+            {% if notice.checklist %}
+              <div class="checklist-box">
+                <div class="item-progress" data-item-progress>
+                  <span>任务清单</span>
+                  <i><b style="width: {{ ((notice.checklist_done / (notice.checklist|length) * 100) if notice.checklist|length else 0)|round(0) }}%"></b></i>
+                  <span data-item-count>{{ notice.checklist_done }} / {{ notice.checklist|length }}</span>
+                </div>
+                <ul class="item-list" data-item-list>
+                  {% for item in notice.checklist %}
+                    <li>
+                      <label class="item-row{{ ' is-done' if item.done }}">
+                        <input type="checkbox" data-item-id="{{ item.id }}" {{ 'checked' if item.done }}>
+                        <span>{{ item.title }}</span>
+                      </label>
+                    </li>
+                  {% endfor %}
+                </ul>
+              </div>
+            {% endif %}
+
+            {% if notice.require_submission or klass["role"] == "admin" %}
+              <div class="notice-actions">
+                {% if notice.require_submission %}
+                  <a class="button button-sm {{ 'button-danger' if (notice.my_submission and notice.my_submission.review_status == 'rejected') else ('button-ghost' if notice.my_submission else 'button-primary') }}"
+                     href="{{ url_for('class_admin.submit_notice', class_id=klass['id'], notice_id=notice.id) }}">
+                    {% if notice.my_submission and notice.my_submission.review_status == 'rejected' %}
+                      重新提交
+                    {% elif notice.my_submission %}
+                      {{ "查看 / 修改填表" if notice.has_inapp_form else "查看 / 修改提交" }}
+                    {% else %}
+                      {{ "填写在线表格" if notice.has_inapp_form else "提交材料" }}
+                    {% endif %}
+                  </a>
+                {% endif %}
+                {% if klass["role"] == "admin" %}
+                  {% if notice.require_submission %}
+                    <a class="button button-sm button-ghost"
+                       href="{{ url_for('class_admin.notice_submissions', class_id=klass['id'], notice_id=notice.id) }}">
+                      收集与审核（{{ notice.submitted_count }} / {{ notice.expected_count }}{% if notice.submission_stats.pending %} · 待审 {{ notice.submission_stats.pending }}{% endif %}）
+                    </a>
+                  {% endif %}
+                  <span class="notice-admin-ops">
+                    <a class="notice-op-link" href="{{ url_for('class_admin.edit_notice', class_id=klass['id'], notice_id=notice.id) }}">编辑</a>
+                    <form method="post" action="{{ url_for('class_admin.delete_notice', class_id=klass['id'], notice_id=notice.id) }}"
+                          onsubmit="return confirm('确定删除「{{ notice.title|e }}」吗？关联待办和已交产物也会一并删除。');">
+                      <button type="submit" class="notice-op-link is-danger">删除</button>
+                    </form>
+                  </span>
+                {% endif %}
+              </div>
+            {% endif %}
+
+            <div class="notice-foot">
+              {{ notice.creator_name }} 发布于 {{ notice.created_at[:16] }}
+              · {{ "已为每位成员生成待办" if notice.deadline else "普通通知，不生成待办" }}
+              {% if notice.require_submission and notice.submission_hint %}
+                · 提交要求：{{ notice.submission_hint }}
+              {% endif %}
+            </div>
+
+            {% if notice.completion_stats %}
+              {% set s = notice.completion_stats %}
+              {% set doing_pct = ((s.doing / s.total * 100) if s.total else 0)|round(1) %}
+              <div class="progress-block">
+                <div class="progress-head">
+                  <span>{{ "定向名单完成情况" if notice.is_targeted else "全班完成情况" }}</span>
+                  <span class="progress-num"><strong>{{ s.done }}</strong> / {{ s.total }} · {{ s.percent }}%</span>
+                </div>
+                <div class="progress" role="img" aria-label="已完成 {{ s.percent }}%">
+                  <span class="seg-done" style="width: {{ s.percent }}%"></span>
+                  <span class="seg-doing" style="width: {{ doing_pct }}%"></span>
+                </div>
+                <div class="progress-legend">
+                  <span class="lg lg-done">已完成 {{ s.done }}</span>
+                  <span class="lg lg-doing">进行中 {{ s.doing }}</span>
+                  <span class="lg lg-todo">未开始 {{ s.todo }}</span>
+                </div>
+                {% if notice.uncompleted_members %}
+                  <details class="pending-list">
+                    <summary>未完成名单（{{ notice.uncompleted_members|length }} 人）</summary>
+                    {% if notice.reminder_text %}
+                      <div class="pending-toolbar">
+                        <button type="button" class="button button-ghost button-sm" data-copy="{{ notice.reminder_text }}">
+                          复制群内催办文案
+                        </button>
+                        {% if notice.require_submission %}
+                          <a class="pending-custom-link"
+                             href="{{ url_for('class_admin.notice_submissions', class_id=klass['id'], notice_id=notice.id, remind=1) }}">
+                            自定义语气 / @名单 →
+                          </a>
+                        {% endif %}
+                      </div>
+                    {% endif %}
+                    <ul>
+                      {% for member in notice.uncompleted_members %}
+                        <li class="pending-item">
+                          <span class="pending-name">{{ member.name }}</span>
+                          <span class="pending-id">{{ member.student_id }}</span>
+                          <span class="status-tag status-{{ member.status }}">{{ "进行中" if member.status == "doing" else "未开始" }}</span>
+                        </li>
+                      {% endfor %}
+                    </ul>
+                  </details>
+                {% else %}
+                  <p class="all-done">全班已全部完成</p>
+                {% endif %}
+              </div>
+            {% endif %}
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty empty-large">
+      <p class="empty-title">还没有通知</p>
+      {% if klass["role"] == "admin" %}
+        <p class="empty-text">发布第一条通知。设置截止时间后，系统会给每位成员生成一条待办。</p>
+        <div class="empty-actions">
+          <a class="button button-primary button-sm" href="{{ url_for('create_notice', class_id=klass['id']) }}">发布通知</a>
+        </div>
+      {% else %}
+        <p class="empty-text">班委发布通知后会显示在这里。</p>
+      {% endif %}
+    </div>
+  {% endif %}
+</section>
+
+{% if klass["role"] == "admin" %}
+  <a class="m-fab m-only" href="{{ url_for('create_notice', class_id=klass['id']) }}">
+    <svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
+    发布通知
+  </a>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='detail.js') }}?v={{ asset_version }}"></script>
+{% endblock %}

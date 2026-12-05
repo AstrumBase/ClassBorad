@@ -1,0 +1,378 @@
+{% extends "base.html" %}
+{% set m_back = url_for('class_detail', class_id=klass['id']) %}
+{% set m_title = "发布通知" %}
+{% set m_hide_tabbar = true %}
+{% block title %}发布通知{% endblock %}
+{% block content %}
+<header class="page-header page-header-form">
+  <div>
+    <nav class="breadcrumb" aria-label="面包屑">
+      <a href="{{ url_for('index') }}">概览</a>
+      <span class="breadcrumb-sep">/</span>
+      <a href="{{ url_for('class_detail', class_id=klass['id']) }}">{{ klass["name"] }}</a>
+      <span class="breadcrumb-sep">/</span>
+      <span>发布通知</span>
+    </nav>
+    <h1 class="page-title">发布通知</h1>
+    <p class="page-sub">支持粘贴群消息一键提取标签、截止时间与提交要求，也可手动填写。</p>
+  </div>
+</header>
+
+<div class="form-layout">
+  <div class="form-stack">
+    {# 一键智能解析群通知 #}
+    <section class="panel parse-box" data-parse-box>
+      <div class="parse-head">
+        <div>
+          <strong>粘贴群通知一键识别</strong>
+          <small>把 QQ / 微信群里的整段消息粘进来，自动提取标题、标签、截止时间与提交格式</small>
+        </div>
+        <button type="button" class="button button-ghost button-sm" data-parse-btn>一键识别填充</button>
+      </div>
+      <textarea class="parse-input" rows="3" data-parse-input
+                placeholder="例如：各位同学，本周五晚上8点前提交数据结构实验三，需要交运行截图和PDF实验报告，按学号姓名命名。"></textarea>
+      <p class="parse-status" data-parse-status hidden></p>
+    </section>
+
+    <form method="post" enctype="multipart/form-data" class="form form-panel" data-notice-form>
+      <div class="field">
+        <span class="field-label">任务标签</span>
+        <div class="tag-picker">
+          {% for key, label in notice_tags %}
+            <label class="tag-option">
+              <input type="radio" name="tag" value="{{ key }}" {{ 'checked' if key == selected_tag }}>
+              <span class="tag-pill tag-{{ key }}">{{ label }}</span>
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      {% set target_scope_val = form.get('target_scope', 'all') %}
+      {% include "_target_picker.html" %}
+
+      <label class="field">
+        <span class="field-label">标题</span>
+        <input type="text" name="title" value="{{ form.get('title', '') }}"
+               placeholder="例如：周五前提交课程设计选题" maxlength="120" required autofocus>
+      </label>
+      <label class="field">
+        <span class="field-label">正文</span>
+        <textarea name="content" rows="7" maxlength="5000"
+                  placeholder="要做什么、在哪里提交、注意事项……" required>{{ form.get('content', '') }}</textarea>
+      </label>
+
+      <label class="field">
+        <span class="field-label">操作提示 / 流程步骤 <em>可选 · 帮同学一眼看懂怎么操作</em></span>
+        <textarea name="action_guide" rows="4" maxlength="1500"
+                  placeholder="每行一步，例如：&#10;1. 核对自己在名单内（名单外勿报）&#10;2. 12月2日 7:00-12:30 到梦空间APP报名&#10;3. 12月2日 13:30-20:00 输入群内签到码完成签到">{{ form.get('action_guide', '') }}</textarea>
+        <small class="field-hint">点击上方「一键识别填充」会自动提炼步骤和避坑提醒，发布后展示在通知与待办卡片最醒目位置</small>
+      </label>
+
+      {% set has_form_init = form.get('external_form_url') or form.get('external_form_title') or form.get('form_fields_text') %}
+      <details class="form-config-details" data-form-details {{ 'open' if has_form_init }}>
+        <summary>在线表格 / 报名表填报（适配腾讯文档、金山文档/WPS、问卷星或站内填表）</summary>
+        <div class="form-config-body">
+          <div class="field-row">
+            <label class="field">
+              <span class="field-label">外部在线表格链接 <em>腾讯文档 / 金山文档 / 问卷星</em></span>
+              <input type="url" name="external_form_url" value="{{ form.get('external_form_url', '') }}"
+                     placeholder="粘贴 https://docs.qq.com/... 或 https://kdocs.cn/..." maxlength="600">
+            </label>
+            <label class="field">
+              <span class="field-label">在线表格名称 <em>可选</em></span>
+              <input type="text" name="external_form_title" value="{{ form.get('external_form_title', '') }}"
+                     placeholder="例如：“心赴志愿”活动报名表（金山文档）" maxlength="120">
+            </label>
+          </div>
+          <small class="field-hint">填了外链后，通知页和看板会显示「打开去填写 ↗」与「我已填完，标记完成」打卡按钮，自动同步到班委未完成名单与催办文案。</small>
+
+          <label class="field">
+            <span class="field-label">或者：站内在线填表字段 <em>可选 · 无需跳转第三方文档，直接导出 Excel/CSV</em></span>
+            <textarea name="form_fields_text" rows="3" maxlength="500"
+                      placeholder="每行一个列名（学号、姓名会自动关联，无需重复写），例如：&#10;队伍名称&#10;指导老师&#10;联系电话">{{ form.get('form_fields_text', '') }}</textarea>
+            <div class="preset-chips">
+              {% for preset_val, preset_label in form_field_presets %}
+                <button type="button" class="preset-chip" data-fill-textarea="form_fields_text" data-fill-value="{{ preset_val }}">套用：{{ preset_label }}</button>
+              {% endfor %}
+            </div>
+          </label>
+        </div>
+      </details>
+
+      <div class="field">
+        <span class="field-label">通知附件 / 空白模板 <em>可选 · 最多 {{ max_attachments }} 个</em></span>
+        <label class="upload-drop upload-drop-compact">
+          <input type="file" name="attachments" multiple data-att-input>
+          <span class="upload-drop-title">上传报名表、Word/Excel 模板、说明文档或图片</span>
+          <span class="upload-drop-sub">同学在通知页和提交页都可直接点击下载</span>
+        </label>
+        <ul class="picked-files" data-att-picked hidden></ul>
+      </div>
+
+      <label class="field field-narrow">
+        <span class="field-label">截止时间 <em>可选</em></span>
+        <input type="datetime-local" name="deadline" value="{{ form.get('deadline', '') }}">
+        <small class="field-hint">留空则只发通知，不生成待办</small>
+      </label>
+
+      {% set req_checked = form.get('require_submission') in ('1', 'on', 'true', 'yes') %}
+      <div class="sub-config" data-sub-config>
+        <label class="sub-toggle">
+          <input type="checkbox" name="require_submission" value="1" data-sub-toggle {{ 'checked' if req_checked }}>
+          <span>
+            <strong>需要成员提交材料 / 产物</strong>
+            <small>开启后成员可上传文字、照片、视频或文档，管理员可在线审核与按规则打包导出</small>
+          </span>
+        </label>
+
+        <div class="sub-options" data-sub-options {{ '' if req_checked else 'hidden' }}>
+          <div class="field">
+            <span class="field-label">允许提交的类型</span>
+            <div class="type-checks">
+              {% for key, label in submission_type_options %}
+                <label class="type-check">
+                  <input type="checkbox" name="submission_types" value="{{ key }}"
+                         {{ 'checked' if key in selected_types }}>
+                  <span>{{ label }}</span>
+                </label>
+              {% endfor %}
+            </div>
+          </div>
+          <label class="field">
+            <span class="field-label">提交要求说明 <em>可选</em></span>
+            <input type="text" name="submission_hint" value="{{ form.get('submission_hint', '') }}"
+                   placeholder="例如：请上传 PDF 报告，或文字栏填写《作品名称》-作品类型" maxlength="300">
+          </label>
+
+          <details class="export-rule-details" data-export-details>
+            <summary>打包命名与目录规则（软编码，可选 · 导出前也可随时改）</summary>
+            <input type="hidden" name="export_form_present" value="1">
+            <div class="export-rule-body">
+              <label class="field">
+                <span class="field-label">单份文件命名格式 <em>自动保留原后缀</em></span>
+                <input type="text" name="export_file_tpl" value="{{ form.get('export_file_tpl', '') }}"
+                       placeholder="留空保留原名；例：2026150{姓名} 或 {班级}-{姓名}-{说明}" maxlength="120">
+                <div class="preset-chips">
+                  {% for tpl, label in export_file_presets %}
+                    <button type="button" class="preset-chip" data-fill-target="export_file_tpl" data-fill-value="{{ tpl }}">{{ label }}</button>
+                  {% endfor %}
+                </div>
+              </label>
+
+              <label class="field">
+                <span class="field-label">压缩包命名格式 <em>自动补 .zip</em></span>
+                <input type="text" name="export_zip_tpl" value="{{ form.get('export_zip_tpl', '') }}"
+                       placeholder="留空默认 {班级}_{任务}_产物汇总；例：{班级}+{人数}人" maxlength="120">
+                <div class="preset-chips">
+                  {% for tpl, label in export_zip_presets %}
+                    <button type="button" class="preset-chip" data-fill-target="export_zip_tpl" data-fill-value="{{ tpl }}">{{ label }}</button>
+                  {% endfor %}
+                </div>
+              </label>
+
+              <div class="export-inline-opts">
+                <label class="field">
+                  <span class="field-label">压缩包目录结构</span>
+                  <select name="export_layout" class="tag-select">
+                    <option value="folder" {{ 'selected' if form.get('export_layout', 'folder') == 'folder' }}>按同学分文件夹</option>
+                    <option value="flat" {{ 'selected' if form.get('export_layout') == 'flat' }}>直接平铺根目录（方便直接上交学院）</option>
+                  </select>
+                </label>
+                <label class="remind-opt export-meta-check">
+                  <input type="checkbox" name="export_include_meta" value="1"
+                         {{ 'checked' if (form.get('export_form_present') != '1' or form.get('export_include_meta') == '1') }}>
+                  <span>附带汇总表.csv 与文字汇总</span>
+                </label>
+              </div>
+              <small class="field-hint">可用变量：<code>{班级}</code> <code>{学号}</code> <code>{姓名}</code> <code>{任务}</code> <code>{说明}</code>（同学提交的文字首行）<code>{原文件名}</code> <code>{人数}</code> <code>{日期}</code>，也可直接写固定前缀如 <code>2026150{姓名}</code>。</small>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <a class="button button-ghost" href="{{ url_for('class_detail', class_id=klass['id']) }}">取消</a>
+        <button class="button button-primary" type="submit">发布</button>
+      </div>
+    </form>
+  </div>
+
+  <aside class="help-panel">
+    <h2 class="help-title">说明</h2>
+    <ul class="help-list">
+      <li>选择任务标签后，同学可在通知和看板中按分类筛选</li>
+      <li>填写截止时间会自动给全班成员生成个人待办</li>
+      <li>开启「提交材料」后支持班委在线审核、打回重交与一键打包</li>
+    </ul>
+  </aside>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var toggle = document.querySelector("[data-sub-toggle]");
+  var box = document.querySelector("[data-sub-options]");
+  function syncSub() {
+    if (toggle && box) box.hidden = !toggle.checked;
+  }
+  if (toggle) {
+    toggle.addEventListener("change", syncSub);
+    syncSub();
+  }
+
+  // 附件选择预览
+  var attInput = document.querySelector("[data-att-input]");
+  var attList = document.querySelector("[data-att-picked]");
+  if (attInput && attList) {
+    attInput.addEventListener("change", function () {
+      attList.innerHTML = "";
+      var files = attInput.files;
+      if (!files || !files.length) {
+        attList.hidden = true;
+        return;
+      }
+      attList.hidden = false;
+      for (var i = 0; i < files.length; i++) {
+        var li = document.createElement("li");
+        var name = document.createElement("span");
+        name.textContent = files[i].name;
+        var sz = document.createElement("small");
+        sz.textContent = files[i].size < 1024 * 1024
+          ? (files[i].size / 1024).toFixed(1) + " KB"
+          : (files[i].size / (1024 * 1024)).toFixed(2) + " MB";
+        li.appendChild(name);
+        li.appendChild(sz);
+        attList.appendChild(li);
+      }
+    });
+  }
+
+  // 预设模板一键填入
+  document.addEventListener("click", function (ev) {
+    var chip = ev.target.closest("[data-fill-target]");
+    if (chip) {
+      var target = document.querySelector('input[name="' + chip.getAttribute("data-fill-target") + '"]');
+      if (target) {
+        target.value = chip.getAttribute("data-fill-value") || "";
+        target.focus();
+      }
+      return;
+    }
+    var taChip = ev.target.closest("[data-fill-textarea]");
+    if (taChip) {
+      var ta = document.querySelector('textarea[name="' + taChip.getAttribute("data-fill-textarea") + '"]');
+      if (ta) {
+        ta.value = taChip.getAttribute("data-fill-value") || "";
+        ta.focus();
+      }
+    }
+  });
+
+  var parseBtn = document.querySelector("[data-parse-btn]");
+  var parseInput = document.querySelector("[data-parse-input]");
+  var parseStatus = document.querySelector("[data-parse-status]");
+  var form = document.querySelector("[data-notice-form]");
+  if (!parseBtn || !parseInput || !form) return;
+
+  function setStatus(msg, isError) {
+    parseStatus.hidden = !msg;
+    parseStatus.textContent = msg || "";
+    parseStatus.classList.toggle("is-error", Boolean(isError));
+  }
+
+  parseBtn.addEventListener("click", function () {
+    var raw = parseInput.value.trim();
+    if (!raw) {
+      setStatus("请先在上方粘贴一段通知原文。", true);
+      parseInput.focus();
+      return;
+    }
+    parseBtn.disabled = true;
+    setStatus("正在识别结构化信息…", false);
+    fetch("/api/notices/parse", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ raw: raw, class_id: {{ klass['id'] }} })
+    })
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        if (!data || !data.ok) {
+          throw new Error((data && data.error) || "识别失败");
+        }
+        var titleEl = form.querySelector('input[name="title"]');
+        var contentEl = form.querySelector('textarea[name="content"]');
+        var guideEl = form.querySelector('textarea[name="action_guide"]');
+        var deadlineEl = form.querySelector('input[name="deadline"]');
+        var hintEl = form.querySelector('input[name="submission_hint"]');
+        var extUrlEl = form.querySelector('input[name="external_form_url"]');
+        var extTitleEl = form.querySelector('input[name="external_form_title"]');
+        var formDetails = form.querySelector("[data-form-details]");
+
+        if (titleEl && data.title) titleEl.value = data.title;
+        if (contentEl && data.content) contentEl.value = data.content;
+        if (guideEl) guideEl.value = data.action_guide || "";
+        if (deadlineEl) deadlineEl.value = data.deadline || "";
+        if (extUrlEl && data.external_form_url) extUrlEl.value = data.external_form_url;
+        if (extTitleEl && data.external_form_title) extTitleEl.value = data.external_form_title;
+        if (formDetails && data.needs_external_form) formDetails.open = true;
+        if (data.tag) {
+          var radio = form.querySelector('input[name="tag"][value="' + data.tag + '"]');
+          if (radio) radio.checked = true;
+        }
+        if (toggle) {
+          toggle.checked = Boolean(data.require_submission);
+          syncSub();
+        }
+        if (data.require_submission && Array.isArray(data.submission_types)) {
+          var checks = form.querySelectorAll('input[name="submission_types"]');
+          for (var i = 0; i < checks.length; i++) {
+            checks[i].checked = data.submission_types.indexOf(checks[i].value) !== -1;
+          }
+        }
+        if (hintEl) hintEl.value = data.submission_hint || "";
+
+        var fileTplEl = form.querySelector('input[name="export_file_tpl"]');
+        var zipTplEl = form.querySelector('input[name="export_zip_tpl"]');
+        var layoutEl = form.querySelector('select[name="export_layout"]');
+        var metaEl = form.querySelector('input[name="export_include_meta"]');
+        var expDetails = form.querySelector("[data-export-details]");
+        if (fileTplEl && data.export_file_tpl) fileTplEl.value = data.export_file_tpl;
+        if (zipTplEl && data.export_zip_tpl) zipTplEl.value = data.export_zip_tpl;
+        if (layoutEl && data.export_layout) layoutEl.value = data.export_layout;
+        if (metaEl && typeof data.export_include_meta === "boolean") metaEl.checked = data.export_include_meta;
+        if (expDetails && (data.export_file_tpl || data.export_zip_tpl)) expDetails.open = true;
+
+        var filled = ["标签：" + (data.tag_label || data.tag)];
+        if (data.deadline) filled.push("截止：" + data.deadline.replace("T", " "));
+        if (data.action_guide) filled.push("已生成操作提示");
+        if (data.needs_external_form) {
+          filled.push(data.external_form_url ? "已提取在线表格链接" : "检测到在线表格（请在下方补填分享链接）");
+        }
+        if (data.require_submission) filled.push("已开启提交材料");
+        if (data.export_file_tpl) filled.push("文件命名：" + data.export_file_tpl);
+        if (data.export_zip_tpl) filled.push("压缩包：" + data.export_zip_tpl);
+        if (data.suggested_target_ids && data.suggested_target_ids.length && typeof window.ClassBoardApplyTargets === "function") {
+          window.ClassBoardApplyTargets(data.suggested_target_ids, true);
+          filled.push("已按正文匹配定向 " + data.suggested_target_ids.length + " 人");
+        } else if (data.mentions_target_list && typeof window.ClassBoardOpenTargetPanel === "function") {
+          window.ClassBoardOpenTargetPanel();
+          filled.push("检测到「名单内人员」限定（请在下方上传表格或勾选名单）");
+        }
+        if (data.checklist_preview && data.checklist_preview.length) {
+          filled.push("可拆 " + data.checklist_preview.length + " 条清单");
+        }
+        var prefix = data.engine === "ai" ? "DeepSeek AI 已自动提取并填充：" : "本地规则已提取并填充：";
+        setStatus(prefix + filled.join(" · ") + "（发布前可微调）", false);
+      })
+      .catch(function (err) {
+        setStatus((err && err.message) || "识别失败，请手动填写。", true);
+      })
+      .then(function () {
+        parseBtn.disabled = false;
+      });
+  });
+})();
+</script>
+{% endblock %}

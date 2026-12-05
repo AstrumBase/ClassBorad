@@ -1,0 +1,327 @@
+{% extends "base.html" %}
+{% block title %}概览{% endblock %}
+{% block content %}
+{% set wb_map = {} %}
+{% for w in user_prefs.widgets %}
+  {% set _ = wb_map.update({w.id: {'visible': w.visible, 'span': w.span, 'order': loop.index}}) %}
+{% endfor %}
+
+{# ===== 退回重交置顶醒目提醒（始终位于首屏最上方） ===== #}
+{% if rejected_subs %}
+  <section class="reject-alert-panel" role="alert">
+    <div class="reject-alert-head">
+      <div class="reject-alert-title">
+        <span class="reject-pulse-dot" aria-hidden="true"></span>
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.2 14.2 13H1.8L8 2.2z"/><path d="M8 6.4v3.1M8 11.4h.01"/></svg>
+        <strong>有 {{ rejected_subs|length }} 项提交已被班委驳回，需要尽快修改重交</strong>
+      </div>
+      <span class="reject-alert-sub">请查看打回原因并重新上传</span>
+    </div>
+    <ul class="reject-alert-list">
+      {% for sub in rejected_subs %}
+        <li>
+          <a href="{{ url_for('class_admin.submit_notice', class_id=sub.class_id, notice_id=sub.notice_id) }}">
+            <div class="reject-alert-info">
+              <div class="reject-alert-row1">
+                <span class="reject-solid-tag">已驳回</span>
+                <strong>{{ sub.title }}</strong>
+                <small>{{ sub.class_name }}</small>
+              </div>
+              <p class="reject-alert-reason">驳回原因：{{ sub.review_note or "请按要求修改后重新提交" }}</p>
+            </div>
+            <em class="reject-cta-btn">立即修改重交 →</em>
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endif %}
+
+{# ===== 顶部 Hero 命令中心 + iOS 桌面小组件 ===== #}
+<section class="hero">
+  <div class="hero-main">
+    <div class="hero-top-line">
+      <p class="hero-kicker">{{ today_weekday }} · {{ today_text }}</p>
+      <span class="hero-status-pill {{ 'is-warn' if stats.soon else ('is-done' if not stats.open and stats.classes else '') }}">
+        {% if stats.soon %}
+          {{ stats.soon }} 项临近 / 逾期
+        {% elif stats.open %}
+          {{ stats.open }} 项待办进行中
+        {% elif stats.classes %}
+          待办已清空
+        {% else %}
+          欢迎使用
+        {% endif %}
+      </span>
+    </div>
+
+    <h1 class="hero-title">{{ greeting }}，{{ g.user["name"] }}</h1>
+    <p class="hero-sub">
+      {% if stats.soon %}
+        有 <strong class="text-warn">{{ stats.soon }}</strong> 项临近截止或已逾期，建议优先处理下方近期截止任务。
+      {% elif stats.open %}
+        还有 {{ stats.open }} 项待办未完成，点右侧「专注」可开启 25 分钟番茄钟。
+      {% elif stats.classes %}
+        当前待办都已完成，保持节奏！
+      {% else %}
+        先输入邀请码加入班级，或自己创建一个班级看板。
+      {% endif %}
+    </p>
+
+    <div class="hero-kpis" aria-label="学习与待办概况">
+      <div class="hero-kpi">
+        <span>班级</span>
+        <strong>{{ stats.classes }}</strong>
+      </div>
+      <div class="hero-kpi">
+        <span>未完成</span>
+        <strong>{{ stats.open }}</strong>
+      </div>
+      <div class="hero-kpi {{ 'is-alert' if stats.soon }}">
+        <span>临近/逾期</span>
+        <strong>{{ stats.soon }}</strong>
+      </div>
+      <div class="hero-kpi">
+        <span>已完成</span>
+        <strong>{{ stats.done }}</strong>
+      </div>
+      <div class="hero-kpi">
+        <span>连续</span>
+        <strong>{{ streak }}<em>天</em></strong>
+      </div>
+      <div class="hero-kpi">
+        <span>专注</span>
+        <strong>{{ focus_total }}<em>分</em></strong>
+      </div>
+    </div>
+
+    <div class="hero-actions">
+      <a class="button button-primary" href="{{ url_for('join_class') }}">加入班级</a>
+      <a class="button button-ghost" href="{{ url_for('create_class') }}">创建班级</a>
+      <a class="button button-ghost" href="{{ url_for('personal_todos_page') }}">私密待办</a>
+      <button type="button" class="button button-ghost" data-wb-open>
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/><circle cx="5.5" cy="4.5" r="1.4" fill="currentColor"/><circle cx="10.5" cy="8" r="1.4" fill="currentColor"/><circle cx="6.5" cy="11.5" r="1.4" fill="currentColor"/></svg>
+        定制工作台
+      </button>
+      <button type="button" class="button button-ghost" data-command-open>
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+        快速搜索 <kbd>/</kbd>
+      </button>
+    </div>
+  </div>
+
+  <div class="hero-side bento-widgets">
+    <article class="glass-card weather-card" data-weather-card>
+      <div class="weather-top">
+        <span class="weather-emoji" data-weather-emoji>🌤️</span>
+        <div class="weather-temp">
+          <strong data-weather-temp>--</strong><span>°C</span>
+        </div>
+        <div class="weather-controls">
+          <button type="button" class="weather-city-btn" data-weather-picker-open title="点击切换城市">
+            <span data-weather-label>定位中</span>
+            <svg viewBox="0 0 12 12" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5 6 7.5l3-3"/></svg>
+          </button>
+          <button type="button" class="weather-geo" data-weather-geo title="定位当前位置" aria-label="定位当前位置">
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2"/></svg>
+          </button>
+        </div>
+      </div>
+      <p class="weather-desc">
+        <span data-weather-desc>获取天气…</span>
+        <span class="weather-meta" data-weather-meta></span>
+      </p>
+      <p class="weather-advice" data-weather-advice>正在获取你的位置天气</p>
+    </article>
+
+    <article class="glass-card quote-card" data-quote-card>
+      <div class="quote-head">
+        <span class="quote-kicker">每日一言</span>
+        <div class="quote-actions">
+          <button type="button" class="quote-action" data-quote-copy title="复制这句" aria-label="复制每日一言">
+            <svg class="ico-copy" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V3.5A1.5 1.5 0 0 0 9 2H3.5A1.5 1.5 0 0 0 2 3.5V9a1.5 1.5 0 0 0 1.5 1.5h2"/></svg>
+            <svg class="ico-done" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 8.5 3 3 6-6.5"/></svg>
+          </button>
+          <button type="button" class="quote-action" data-quote-refresh title="换一句" aria-label="换一句">
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.35-3.6"/><path d="M13.5 2.5v2.7h-2.7"/></svg>
+          </button>
+        </div>
+      </div>
+      <blockquote class="quote-text" data-quote-text>{{ fallback_quote[0] }}</blockquote>
+      <p class="quote-source" data-quote-source>{{ fallback_quote[1] }}</p>
+    </article>
+  </div>
+</section>
+
+{# ===== 班委待审核提交提醒（仅管理员且存在待审提交时显示） ===== #}
+{% if nav_pending_reviews %}
+  <section class="pending-review-panel" aria-label="班委待审提醒">
+    <div class="pending-review-head">
+      <div class="pending-review-title">
+        <span class="pending-dot" aria-hidden="true"></span>
+        <strong>待你审核（共 {{ nav_pending_review_total }} 份新提交）</strong>
+      </div>
+      <span class="pending-review-sub">涉及 {{ nav_pending_reviews|length }} 项收集任务，点击直接进入待审核队列</span>
+    </div>
+    <ul class="pending-review-list">
+      {% for item in nav_pending_reviews %}
+        <li>
+          <a href="{{ url_for('class_admin.notice_submissions', class_id=item.class_id, notice_id=item.notice_id, state='pending') }}">
+            <div class="pending-review-info">
+              <span class="pending-count-pill">待审 {{ item.pending_count }} 份</span>
+              <strong>{{ item.title }}</strong>
+              <small>{{ item.class_name }}</small>
+            </div>
+            <em class="pending-review-cta">去审核 →</em>
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endif %}
+
+{# ===== 清爽双核空间工作台：仅保留「近期截止」与「我的班级」 ===== #}
+<div class="wb-grid bento-grid" data-wb-board>
+  {# 1. 近期截止（含一键 25 分钟专注） #}
+  {% set w_upcoming = wb_map.get('upcoming', {'visible': True, 'span': 'wide', 'order': 1}) %}
+  <section class="panel bento-upcoming-panel wb-card wb-span-{{ w_upcoming.span }}"
+           data-wb-id="upcoming" data-wb-label="近期截止" data-wb-span="{{ w_upcoming.span }}"
+           style="order: {{ w_upcoming.order }};" {{ 'hidden' if not w_upcoming.visible }}>
+    <header class="panel-head">
+      <h2>近期截止</h2>
+      <span class="panel-meta">按截止时间 · 最近 5 项</span>
+    </header>
+    {% if upcoming %}
+      <ul class="task-list">
+        {% for item in upcoming %}
+          <li class="task-item-wrap">
+            <a class="task-item" href="{{ url_for('board', class_id=item.class_id) }}">
+              <span class="task-status status-{{ item.status }}" title="{{ item.status_name }}"></span>
+              <span class="task-body">
+                <strong>{{ item.title }}</strong>
+                <small>{{ item.class_name }} · {{ item.status_name }}</small>
+              </span>
+              <span class="task-due">
+                <span class="due-tag due-{{ item.due_state }}">{{ item.due_label }}</span>
+                {% if item.due_display %}<time>{{ item.due_display }}</time>{% endif %}
+              </span>
+            </a>
+            <button type="button" class="top3-focus task-focus-btn" data-focus-todo="{{ item.id }}" data-focus-title="{{ item.title }}" title="开始 25 分钟专注">专注</button>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <div class="empty">
+        <p class="empty-title">没有未完成的任务</p>
+        <p class="empty-text">班委发布带截止时间的通知后，待办会自动按时限出现在这里。</p>
+      </div>
+    {% endif %}
+  </section>
+
+  {# 2. 我的班级 #}
+  {% set w_classes = wb_map.get('classes', {'visible': True, 'span': 'narrow', 'order': 2}) %}
+  <section class="panel bento-classes-panel wb-card wb-span-{{ w_classes.span }}"
+           data-wb-id="classes" data-wb-label="我的班级" data-wb-span="{{ w_classes.span }}"
+           style="order: {{ w_classes.order }};" {{ 'hidden' if not w_classes.visible }}>
+    <header class="panel-head">
+      <h2>我的班级</h2>
+      <span class="panel-meta">{{ classes|length }} 个</span>
+    </header>
+    {% if classes %}
+      <div class="bento-class-grid">
+        {% for klass in classes %}
+          {% set rej_cnt = nav_rejected_by_class.get(klass['id'], 0) %}
+          {% set pend_cnt = nav_pending_by_class.get(klass['id'], 0) %}
+          <a class="class-tile" href="{{ url_for('class_detail', class_id=klass['id']) }}">
+            <div class="class-tile-top">
+              <span class="class-avatar">{{ klass["name"][:1] }}</span>
+              <div class="class-tile-badges">
+                {% if rej_cnt %}
+                  <span class="side-reject-badge">驳回 {{ rej_cnt }}</span>
+                {% elif pend_cnt %}
+                  <span class="side-pending-badge">待审 {{ pend_cnt }}</span>
+                {% elif klass["open_todos"] %}
+                  <span class="count-tag">{{ klass["open_todos"] }} 待办</span>
+                {% endif %}
+              </div>
+            </div>
+            <strong class="class-tile-name">{{ klass["name"] }}</strong>
+            <div class="class-tile-foot">
+              <small>{{ klass["member_count"] }} 人 · {{ klass["semester"] }}</small>
+              {% if klass["role"] == "admin" %}<span class="role-tag is-admin">班委</span>{% endif %}
+            </div>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty">
+        <p class="empty-title">还没有加入班级</p>
+        <p class="empty-text">向班委要邀请码入班，或者自己创建一个班级。</p>
+        <div class="empty-actions">
+          <a class="button button-primary button-sm" href="{{ url_for('join_class') }}">输入邀请码</a>
+          <a class="button button-ghost button-sm" href="{{ url_for('create_class') }}">创建班级</a>
+        </div>
+      </div>
+    {% endif %}
+  </section>
+</div>
+
+{# ===== 悬浮液态玻璃「定制工作台」抽屉弹窗 ===== #}
+<div class="wb-modal" id="wb-customizer" hidden>
+  <div class="wb-modal-backdrop" data-wb-close></div>
+  <div class="wb-modal-panel" role="dialog" aria-modal="true" aria-label="定制工作台与排版">
+    <div class="wb-modal-head">
+      <div>
+        <h2>定制工作台</h2>
+        <p>自定义主题色、排版密度与首页模块布局，电脑与手机自动同步</p>
+      </div>
+      <button type="button" class="wb-close-btn" data-wb-close aria-label="关闭">×</button>
+    </div>
+
+    <div class="wb-modal-body">
+      <div class="wb-section">
+        <h3>液态玻璃主题色</h3>
+        <div class="wb-accent-grid" data-wb-accents>
+          <button type="button" class="wb-accent-chip" data-accent-pick="cobalt"><i style="background:#1f66f5"></i><span>苹果钴蓝</span></button>
+          <button type="button" class="wb-accent-chip" data-accent-pick="violet"><i style="background:#7c3aed"></i><span>极光靛紫</span></button>
+          <button type="button" class="wb-accent-chip" data-accent-pick="emerald"><i style="background:#047857"></i><span>翡翠青绿</span></button>
+          <button type="button" class="wb-accent-chip" data-accent-pick="amber"><i style="background:#b45309"></i><span>暖阳琥珀</span></button>
+        </div>
+      </div>
+
+      <div class="wb-section wb-section-row">
+        <div>
+          <h3>排版密度</h3>
+          <small>紧凑模式可在单屏展示更多任务</small>
+        </div>
+        <div class="segmented" data-wb-density>
+          <button type="button" class="filter-chip" data-density-pick="comfortable">舒适</button>
+          <button type="button" class="filter-chip" data-density-pick="compact">紧凑</button>
+        </div>
+      </div>
+
+      <div class="wb-section wb-section-row">
+        <div>
+          <h3>轻量实时提醒</h3>
+          <small>有新通知、审核结果或新提交时自动弹出顶部气泡</small>
+        </div>
+        <button type="button" class="wb-toggle-pill" data-wb-live-btn aria-pressed="true">已开启</button>
+      </div>
+
+      <div class="wb-section">
+        <h3>首页模块顺序与宽度</h3>
+        <ul class="wb-module-list" data-wb-module-list></ul>
+      </div>
+    </div>
+
+    <div class="wb-modal-foot">
+      <button type="button" class="button button-ghost button-sm" data-wb-reset>恢复默认排版</button>
+      <button type="button" class="button button-primary button-sm" data-wb-close>完成</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='home.js') }}?v={{ asset_version }}"></script>
+{% endblock %}

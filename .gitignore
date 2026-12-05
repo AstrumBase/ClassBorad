@@ -1,0 +1,28 @@
+# Environment & Secrets
+.env
+.env.*
+data/ai_config.json
+
+# Runtime Data & Logs
+data/*.db
+data/*.db-journal
+data/*.db-wal
+data/*.db-shm
+data/uploads/
+server.log
+*.log
+
+# Local Backups & Course Docs (kept local only)
+_backup_*/
+*.docx
+*.doc
+*.pdf
+*.pptx
+
+# Python & OS
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.DS_Store
+Thumbs.db

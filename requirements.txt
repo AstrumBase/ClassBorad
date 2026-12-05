@@ -1,0 +1,7 @@
+# Python 3.6+，以下版本与本机验证环境一致
+Flask==2.0.3
+Werkzeug==2.0.3
+Jinja2==3.0.3
+itsdangerous==2.0.1
+click==8.0.4
+MarkupSafe==2.0.1

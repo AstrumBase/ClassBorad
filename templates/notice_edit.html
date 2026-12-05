@@ -1,0 +1,265 @@
+{% extends "base.html" %}
+{% set m_back = url_for('class_detail', class_id=klass['id']) %}
+{% set m_title = "编辑通知" %}
+{% set m_hide_tabbar = true %}
+{% block title %}编辑通知 · {{ klass["name"] }}{% endblock %}
+{% block content %}
+<header class="page-header page-header-form">
+  <div>
+    <nav class="breadcrumb" aria-label="面包屑">
+      <a href="{{ url_for('index') }}">概览</a>
+      <span class="breadcrumb-sep">/</span>
+      <a href="{{ url_for('class_detail', class_id=klass['id']) }}">{{ klass["name"] }}</a>
+      <span class="breadcrumb-sep">/</span>
+      <span>编辑通知</span>
+    </nav>
+    <h1 class="page-title">编辑通知</h1>
+    <p class="page-sub">修改截止时间会同步更新全班待办；可随时开启或调整材料提交要求。</p>
+  </div>
+</header>
+
+<div class="form-layout">
+  <form method="post" enctype="multipart/form-data" class="form form-panel">
+    <div class="field">
+      <span class="field-label">任务标签</span>
+      <div class="tag-picker">
+        {% for key, label in notice_tags %}
+          <label class="tag-option">
+            <input type="radio" name="tag" value="{{ key }}" {{ 'checked' if key == form_data.tag }}>
+            <span class="tag-pill tag-{{ key }}">{{ label }}</span>
+          </label>
+        {% endfor %}
+      </div>
+    </div>
+
+    {% set target_scope_val = form_data.target_scope %}
+    {% include "_target_picker.html" %}
+    <label class="field">
+      <span class="field-label">标题</span>
+      <input type="text" name="title" value="{{ form_data.title }}" maxlength="120" required autofocus>
+    </label>
+    <label class="field">
+      <span class="field-label">正文</span>
+      <textarea name="content" rows="7" maxlength="5000" required>{{ form_data.content }}</textarea>
+    </label>
+
+    <label class="field">
+      <span class="field-label">操作提示 / 流程步骤 <em>可选 · 帮同学一眼看懂怎么操作</em></span>
+      <textarea name="action_guide" rows="4" maxlength="1500"
+                placeholder="每行一步，如：1. 登录到梦空间报名 / 2. 按时输入签到码签到">{{ form_data.action_guide }}</textarea>
+    </label>
+
+    <details class="form-config-details" {{ 'open' if (form_data.external_form_url or form_data.external_form_title or form_data.form_fields_text) }}>
+      <summary>在线表格 / 报名表填报（腾讯文档、金山文档/WPS、问卷星或站内填表）</summary>
+      <div class="form-config-body">
+        <div class="field-row">
+          <label class="field">
+            <span class="field-label">外部在线表格链接</span>
+            <input type="url" name="external_form_url" value="{{ form_data.external_form_url }}"
+                   placeholder="粘贴 https://docs.qq.com/... 或 https://kdocs.cn/..." maxlength="600">
+          </label>
+          <label class="field">
+            <span class="field-label">在线表格名称 <em>可选</em></span>
+            <input type="text" name="external_form_title" value="{{ form_data.external_form_title }}"
+                   placeholder="例如：活动报名表（金山文档）" maxlength="120">
+          </label>
+        </div>
+        <label class="field">
+          <span class="field-label">或者：站内在线填表字段 <em>每行一个列名</em></span>
+          <textarea name="form_fields_text" rows="3" maxlength="500"
+                    placeholder="例如：队伍名称 / 指导老师 / 联系电话">{{ form_data.form_fields_text }}</textarea>
+          <div class="preset-chips">
+            {% for preset_val, preset_label in form_field_presets %}
+              <button type="button" class="preset-chip" data-fill-textarea="form_fields_text" data-fill-value="{{ preset_val }}">套用：{{ preset_label }}</button>
+            {% endfor %}
+          </div>
+        </label>
+      </div>
+    </details>
+
+    <div class="field">
+      <span class="field-label">通知附件 / 空白模板 <em>最多 {{ max_attachments }} 个</em></span>
+      <label class="upload-drop upload-drop-compact">
+        <input type="file" name="attachments" multiple data-att-input>
+        <span class="upload-drop-title">补充上传报名表、模板文档或图片</span>
+        <span class="upload-drop-sub">支持 Word / Excel / PDF / ZIP / 图片等</span>
+      </label>
+      <ul class="picked-files" data-att-picked hidden></ul>
+      {% if existing_attachments %}
+        <ul class="existing-files" style="margin-top:8px;">
+          {% for att in existing_attachments %}
+            <li class="existing-file">
+              <div class="existing-file-preview">
+                {% if att.file_kind == "image" %}
+                  <img src="{{ url_for('class_admin.serve_notice_attachment', att_id=att.id) }}" alt="{{ att.orig_name }}" loading="lazy">
+                {% else %}
+                  <span class="doc-badge">附件</span>
+                {% endif %}
+              </div>
+              <div class="existing-file-meta">
+                <a class="existing-file-name" href="{{ url_for('class_admin.serve_notice_attachment', att_id=att.id, download=1) }}">{{ att.orig_name }}</a>
+                <small>{{ att.size_display }}</small>
+              </div>
+              <label class="remove-check">
+                <input type="checkbox" name="remove_attachment_ids" value="{{ att.id }}">
+                <span>删除</span>
+              </label>
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </div>
+
+    <label class="field field-narrow">
+      <span class="field-label">截止时间 <em>可选</em></span>
+      <input type="datetime-local" name="deadline" value="{{ form_data.deadline }}">
+      <small class="field-hint">补填截止时间后会自动为全班生成待办</small>
+    </label>
+
+    <div class="sub-config" data-sub-config>
+      <label class="sub-toggle">
+        <input type="checkbox" name="require_submission" value="1" data-sub-toggle
+               {{ 'checked' if form_data.require_submission }}>
+        <span>
+          <strong>需要成员提交材料 / 产物</strong>
+          <small>开启后成员可上传文字、照片、视频或文档</small>
+        </span>
+      </label>
+
+      <div class="sub-options" data-sub-options {{ '' if form_data.require_submission else 'hidden' }}>
+        <div class="field">
+          <span class="field-label">允许提交的类型</span>
+          <div class="type-checks">
+            {% for key, label in submission_type_options %}
+              <label class="type-check">
+                <input type="checkbox" name="submission_types" value="{{ key }}"
+                       {{ 'checked' if key in form_data.submission_types }}>
+                <span>{{ label }}</span>
+              </label>
+            {% endfor %}
+          </div>
+        </div>
+        <label class="field">
+          <span class="field-label">提交要求说明 <em>可选</em></span>
+          <input type="text" name="submission_hint" value="{{ form_data.submission_hint }}"
+                 placeholder="例如：请上传 PDF 报告，或文字栏填写《作品名称》-作品类型" maxlength="300">
+        </label>
+
+        <details class="export-rule-details" {{ 'open' if (form_data.export_file_tpl or form_data.export_zip_tpl or form_data.export_layout == 'flat') }}>
+          <summary>打包命名与目录规则（软编码）</summary>
+          <input type="hidden" name="export_form_present" value="1">
+          <div class="export-rule-body">
+            <label class="field">
+              <span class="field-label">单份文件命名格式 <em>自动保留原后缀</em></span>
+              <input type="text" name="export_file_tpl" value="{{ form_data.export_file_tpl }}"
+                     placeholder="留空保留原名；例：2026150{姓名} 或 {班级}-{姓名}-{说明}" maxlength="120">
+              <div class="preset-chips">
+                {% for tpl, label in export_file_presets %}
+                  <button type="button" class="preset-chip" data-fill-target="export_file_tpl" data-fill-value="{{ tpl }}">{{ label }}</button>
+                {% endfor %}
+              </div>
+            </label>
+            <label class="field">
+              <span class="field-label">压缩包命名格式 <em>自动补 .zip</em></span>
+              <input type="text" name="export_zip_tpl" value="{{ form_data.export_zip_tpl }}"
+                     placeholder="留空默认 {班级}_{任务}_产物汇总；例：{班级}+{人数}人" maxlength="120">
+              <div class="preset-chips">
+                {% for tpl, label in export_zip_presets %}
+                  <button type="button" class="preset-chip" data-fill-target="export_zip_tpl" data-fill-value="{{ tpl }}">{{ label }}</button>
+                {% endfor %}
+              </div>
+            </label>
+            <div class="export-inline-opts">
+              <label class="field">
+                <span class="field-label">压缩包目录结构</span>
+                <select name="export_layout" class="tag-select">
+                  <option value="folder" {{ 'selected' if form_data.export_layout == 'folder' }}>按同学分文件夹</option>
+                  <option value="flat" {{ 'selected' if form_data.export_layout == 'flat' }}>直接平铺根目录（方便直接上交学院）</option>
+                </select>
+              </label>
+              <label class="remind-opt export-meta-check">
+                <input type="checkbox" name="export_include_meta" value="1"
+                       {{ 'checked' if form_data.export_include_meta }}>
+                <span>附带汇总表.csv 与文字汇总</span>
+              </label>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <a class="button button-ghost" href="{{ url_for('class_detail', class_id=klass['id']) }}">取消</a>
+      <button class="button button-primary" type="submit">保存修改</button>
+    </div>
+  </form>
+
+  <aside class="help-panel">
+    <h2 class="help-title">操作</h2>
+    <ul class="help-list">
+      <li>成员已提交的产物不会因编辑通知而丢失</li>
+      <li>如需彻底移除本条通知，可在下方删除</li>
+    </ul>
+    <form method="post" class="help-danger"
+          action="{{ url_for('class_admin.delete_notice', class_id=klass['id'], notice_id=notice['id']) }}"
+          onsubmit="return confirm('确定删除「{{ notice.title|e }}」吗？关联待办和已交产物也会一并删除。');">
+      <button type="submit" class="button button-danger button-block button-sm">删除这条通知</button>
+    </form>
+  </aside>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var toggle = document.querySelector("[data-sub-toggle]");
+  var box = document.querySelector("[data-sub-options]");
+  if (toggle && box) {
+    function sync() { box.hidden = !toggle.checked; }
+    toggle.addEventListener("change", sync);
+    sync();
+  }
+  var attInput = document.querySelector("[data-att-input]");
+  var attList = document.querySelector("[data-att-picked]");
+  if (attInput && attList) {
+    attInput.addEventListener("change", function () {
+      attList.innerHTML = "";
+      var files = attInput.files;
+      if (!files || !files.length) { attList.hidden = true; return; }
+      attList.hidden = false;
+      for (var i = 0; i < files.length; i++) {
+        var li = document.createElement("li");
+        var name = document.createElement("span");
+        name.textContent = files[i].name;
+        var sz = document.createElement("small");
+        sz.textContent = files[i].size < 1024 * 1024
+          ? (files[i].size / 1024).toFixed(1) + " KB"
+          : (files[i].size / (1024 * 1024)).toFixed(2) + " MB";
+        li.appendChild(name);
+        li.appendChild(sz);
+        attList.appendChild(li);
+      }
+    });
+  }
+  document.addEventListener("click", function (ev) {
+    var chip = ev.target.closest("[data-fill-target]");
+    if (chip) {
+      var target = document.querySelector('input[name="' + chip.getAttribute("data-fill-target") + '"]');
+      if (target) {
+        target.value = chip.getAttribute("data-fill-value") || "";
+        target.focus();
+      }
+      return;
+    }
+    var taChip = ev.target.closest("[data-fill-textarea]");
+    if (taChip) {
+      var ta = document.querySelector('textarea[name="' + taChip.getAttribute("data-fill-textarea") + '"]');
+      if (ta) {
+        ta.value = taChip.getAttribute("data-fill-value") || "";
+        ta.focus();
+      }
+    }
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% set m_back = url_for('index') %}
+{% set m_title = klass["name"] %}
+{% block title %}{{ klass["name"] }} · 看板{% endblock %}
+{% block content %}
+{% include "_class_header.html" %}
+
+<div class="board-toolbar">
+  <div class="search-box">
+    <svg class="search-icon" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+    <input type="text" id="board-search" placeholder="搜索标题、内容或发布人" autocomplete="off">
+    <button type="button" id="board-search-clear" class="search-clear" style="display:none;" title="清空" aria-label="清空搜索">×</button>
+  </div>
+  <div class="segmented" role="group" aria-label="筛选">
+    <button type="button" class="filter-chip active" data-filter="all">全部</button>
+    <button type="button" class="filter-chip" data-filter="urgent">临近 / 逾期</button>
+  </div>
+  <select class="tag-select" id="board-tag-filter" aria-label="按标签筛选">
+    <option value="all">全部标签</option>
+    {% for key, label in notice_tags %}
+      <option value="{{ key }}">{{ label }}</option>
+    {% endfor %}
+  </select>
+  <span class="board-total">共 {{ total }} 项 · 拖动卡片或点按钮切换状态</span>
+</div>
+
+{# 手机版：列切换标签（左右滑动看板与之联动） #}
+<nav class="m-board-tabs m-only" data-board-tabs aria-label="切换列">
+  {% for key, label, subtitle in columns %}
+    <button type="button" class="m-board-tab {{ 'is-active' if loop.first }}" data-target="{{ key }}">
+      {{ label }}<b data-tab-count="{{ key }}">{{ grouped[key]|length }}</b>
+    </button>
+  {% endfor %}
+</nav>
+
+<section class="kanban" data-board>
+  {% for key, label, subtitle in columns %}
+    <div class="kanban-column column-{{ key }}" data-status="{{ key }}">
+      <header class="column-head">
+        <span class="column-dot"></span>
+        <h2>{{ label }}</h2>
+        <b class="count">{{ grouped[key]|length }}</b>
+      </header>
+
+      <div class="column-body">
+        {% for item in grouped[key] %}
+          {% set is_rej = item.my_submission and item.my_submission.review_status == 'rejected' %}
+          <article class="todo-card due-{{ item.due_state }} status-{{ item.status }}{{ ' is-rejected' if is_rej }}"
+                   draggable="true" data-todo-id="{{ item.id }}" data-tag="{{ item.tag }}">
+            <div class="todo-top">
+              <div class="todo-badges">
+                <span class="tag-pill tag-{{ item.tag }}">{{ item.tag_label }}</span>
+                {% if item.is_targeted %}<span class="sub-tag is-target-me">定向给你</span>{% endif %}
+                <span class="due-tag due-{{ item.due_state }}">{{ item.due_label }}</span>
+                {% if item.require_submission %}
+                  {% if item.my_submission %}
+                    <span class="sub-tag review-{{ item.my_submission.review_status }}">{{ item.my_submission.review_label }}</span>
+                  {% else %}
+                    <span class="sub-tag is-req">需提交</span>
+                  {% endif %}
+                {% endif %}
+              </div>
+              <span class="drag-handle" title="拖动到其他列">⠿</span>
+            </div>
+            <h3>{{ item.title }}</h3>
+            {% if item.action_guide_steps %}
+              <ol class="todo-guide-list">
+                {% for st in item.action_guide_steps[:2] %}
+                  <li>{{ st }}</li>
+                {% endfor %}
+                {% if item.action_guide_steps|length > 2 %}
+                  <li class="todo-guide-more">还有 {{ item.action_guide_steps|length - 2 }} 步，点击通知查看完整流程</li>
+                {% endif %}
+              </ol>
+            {% elif item.content %}
+              <p>{{ item.content|truncate(90, true, '…') }}</p>
+            {% endif %}
+            {% if item.has_external_form %}
+              <div class="todo-form-row">
+                <a class="todo-form-link" href="{{ item.external_form_url }}" target="_blank" rel="noopener">
+                  打开{{ item.external_form_platform[1] }}：{{ (item.external_form_title or '在线表格')|truncate(20, true, '…') }} ↗
+                </a>
+              </div>
+            {% endif %}
+            <div class="todo-meta">
+              <span class="due-time">{{ item.due_display or "无截止时间" }}</span>
+              <span>{{ item.creator_name }}</span>
+            </div>
+            {% if item.require_submission %}
+              {% if is_rej %}
+                <div class="todo-reject-box" role="alert">
+                  <div class="todo-reject-text">
+                    <strong>已被班委驳回</strong>
+                    <span>{{ item.my_submission.review_note or "请按要求修改后重新提交" }}</span>
+                  </div>
+                  <a class="reject-cta-btn is-sm"
+                     href="{{ url_for('class_admin.submit_notice', class_id=klass['id'], notice_id=item.notice_id) }}">
+                    立即重交 →
+                  </a>
+                </div>
+              {% else %}
+                <div class="todo-submit-row">
+                  <a class="todo-submit-link {{ 'is-done' if item.my_submission }}"
+                     href="{{ url_for('class_admin.submit_notice', class_id=klass['id'], notice_id=item.notice_id) }}">
+                    {% if item.my_submission %}
+                      查看 / 更新提交产物 →
+                    {% else %}
+                      去提交任务材料 →
+                    {% endif %}
+                  </a>
+                </div>
+              {% endif %}
+            {% endif %}
+            <div class="todo-actions">
+              {% if item.status == "todo" %}
+                <button type="button" data-set-status="doing">开始处理</button>
+              {% elif item.status == "doing" %}
+                <button type="button" class="subtle" data-set-status="todo">退回待办</button>
+                <button type="button" data-set-status="done">标记完成</button>
+              {% else %}
+                <button type="button" class="subtle" data-set-status="todo">重新打开</button>
+              {% endif %}
+            </div>
+          </article>
+        {% else %}
+          <div class="column-empty">
+            <span>这一列还是空的</span>
+            {% if key == "todo" %}
+              <small>管理员发布带截止时间的通知后会自动出现</small>
+            {% else %}
+              <small>拖动卡片到这里</small>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  {% endfor %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='board.js') }}?v={{ asset_version }}"></script>
+{% endblock %}

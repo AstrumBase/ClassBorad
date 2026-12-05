@@ -1,0 +1,214 @@
+/* ==========================================================================
+   ClassBoard · 主题层（浅色 / 深色 / 跟随系统）
+   只做两件事：
+     1) 深色主题的变量覆盖（浅色变量仍在 style.css 的 :root 里）
+     2) 主题切换控件的样式
+   加载顺序：style.css → home.css → mobile.css → theme.css
+   ========================================================================== */
+
+html {
+  color-scheme: light;
+}
+
+/* ---------- 深色主题变量 ---------- */
+html[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #0f1117;
+  --surface: #161922;
+  --surface-2: #1c202c;
+  --sidebar: #0c0e13;
+  --hover: rgba(255, 255, 255, 0.06);
+
+  --border: #252a38;
+  --border-strong: #343b4e;
+
+  --text: #f1f5f9;
+  --text-2: #a8b6c9;
+  --text-3: #8b9ab0;
+
+  --accent: #3b82f6;
+  --accent-hover: #60a5fa;
+  --accent-soft: rgba(59, 130, 246, 0.14);
+  --accent-line: rgba(59, 130, 246, 0.34);
+
+  --success: #4ade80;
+  --success-soft: rgba(34, 197, 94, 0.14);
+  --success-line: rgba(34, 197, 94, 0.32);
+
+  --warn: #fbbf24;
+  --warn-soft: rgba(245, 158, 11, 0.14);
+  --warn-line: rgba(245, 158, 11, 0.32);
+
+  --danger: #f87171;
+  --danger-soft: rgba(239, 68, 68, 0.14);
+  --danger-line: rgba(239, 68, 68, 0.32);
+
+  --info: #38bdf8;
+  --info-soft: rgba(56, 189, 248, 0.14);
+  --info-line: rgba(56, 189, 248, 0.32);
+
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.45), 0 1px 1px rgba(0, 0, 0, 0.3);
+  --shadow-hover: 0 8px 22px rgba(0, 0, 0, 0.52);
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.62);
+  --accent-ring: rgba(59, 130, 246, 0.3);
+
+  --on-accent: #ffffff;
+  --on-text: #0f1117;
+  --on-text-soft: rgba(0, 0, 0, 0.14);
+  --overlay: rgba(0, 0, 0, 0.65);
+  --scrim: rgba(0, 0, 0, 0.65);
+  --glass: rgba(22, 25, 34, 0.85);
+  --chrome-bg: rgba(15, 17, 23, 0.86);
+  --tabbar-bg: rgba(22, 25, 34, 0.9);
+  --img-outline: rgba(255, 255, 255, 0.12);
+  --col-bg: #13161f;
+  --seg-doing: #38bdf8;
+  --upcoming-bg: rgba(245, 158, 11, 0.12);
+  --upcoming-line: rgba(245, 158, 11, 0.3);
+  --upcoming-text: #fbbf24;
+  --ghost-hover-line: #475569;
+  --track: #1f2433;
+  --bar: #3b82f6;
+
+  --glow-a: rgba(59, 130, 246, 0.1);
+  --glow-b: rgba(56, 189, 248, 0.08);
+  --glow-c: rgba(59, 130, 246, 0.08);
+
+  --heat-0: #1e2330;
+  --heat-1: #1e3a5f;
+  --heat-2: #1d4ed8;
+  --heat-3: #3b82f6;
+  --heat-4: #60a5fa;
+}
+
+/* 深色下图片/图表不要被反色 */
+html[data-theme="dark"] img,
+html[data-theme="dark"] svg {
+  color-scheme: normal;
+}
+
+/* ---------- 侧栏主题按钮 ---------- */
+.side-theme {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0 0 10px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  background: var(--surface);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.side-theme:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.side-theme:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.side-theme .icon {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--accent);
+}
+
+.side-theme-mode {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-3);
+  letter-spacing: 0.01em;
+}
+
+/* 三态图标：同一时刻只显示一个 */
+[data-theme-toggle] .theme-ico {
+  display: none;
+}
+
+[data-theme-toggle][data-mode="light"] .theme-ico.is-light,
+[data-theme-toggle][data-mode="dark"] .theme-ico.is-dark,
+[data-theme-toggle][data-mode="system"] .theme-ico.is-system {
+  display: inline-block;
+  vertical-align: -3px;
+}
+
+/* ---------- 手机版账号面板里的主题行 ---------- */
+.m-sheet .m-theme {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  margin: 0 0 10px;
+  padding: 11px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.m-sheet .m-theme:active {
+  background: var(--hover);
+}
+
+.m-sheet .m-theme .m-theme-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.m-sheet .m-theme .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+
+.m-sheet .m-theme b {
+  font-weight: 500;
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+/* ---------- 切换主题瞬间禁止异步过渡发糊（better-motion） ---------- */
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+}
+
+@media (max-width: 900px) and (min-width: 769px) {
+  .side-theme {
+    width: auto;
+    margin: 0;
+    padding: 6px 9px;
+  }
+
+  .side-theme-text {
+    display: none;
+  }
+
+  .side-theme-mode {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] body {
+    transition: none;
+  }
+}

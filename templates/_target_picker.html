@@ -1,0 +1,242 @@
+{# 复用片段：发布/编辑通知页的「通知范围（全班 / 定向指定成员）+ 表格/名单 AI 自动匹配勾选」 #}
+{% set cur_scope = target_scope_val if target_scope_val is defined else 'all' %}
+<div class="target-config" data-target-config data-match-url="{{ url_for('class_admin.api_match_targets', class_id=klass['id']) }}">
+  <div class="field">
+    <span class="field-label">发布范围 <em>定向通知仅名单内成员与管理员可见，避免无关同学误报</em></span>
+    <div class="target-scope-radios">
+      <label class="target-scope-opt">
+        <input type="radio" name="target_scope" value="all" data-target-scope {{ 'checked' if cur_scope != 'selected' }}>
+        <span>
+          <strong>全班成员</strong>
+          <small>共 {{ class_members|length }} 人</small>
+        </span>
+      </label>
+      <label class="target-scope-opt">
+        <input type="radio" name="target_scope" value="selected" data-target-scope {{ 'checked' if cur_scope == 'selected' }}>
+        <span>
+          <strong>定向指定成员</strong>
+          <small>支持上传名单表格 AI 自动识别，或手动勾选</small>
+        </span>
+      </label>
+    </div>
+  </div>
+
+  <div class="target-panel" data-target-panel {{ '' if cur_scope == 'selected' else 'hidden' }}>
+    {# 1. AI + 表格/文本自动识别名单 #}
+    <div class="roster-match-box">
+      <div class="roster-match-head">
+        <div>
+          <strong>AI 识别表格 / 名单并自动勾选本班成员</strong>
+          <small>上传学院发的 Excel（.xlsx）、Word（.docx）、CSV / TXT 名单表，或直接粘贴名单文字，自动筛出本班同学</small>
+        </div>
+        <button type="button" class="button button-primary button-sm" data-roster-match-btn>AI 识别并勾选</button>
+      </div>
+      <div class="roster-match-inputs">
+        <label class="roster-file-pick">
+          <input type="file" accept=".xlsx,.docx,.csv,.tsv,.txt" data-roster-file>
+          <span class="roster-file-label" data-roster-file-label>选择名单文件（.xlsx / .docx / .csv / .txt）</span>
+        </label>
+        <input type="text" class="roster-filter-hint" data-roster-filter
+               placeholder="可选筛选条件，例：仅勾选「是否通过=是」或「到梦空间名单」" maxlength="120">
+      </div>
+      <textarea class="roster-text-input" rows="2" data-roster-text
+                placeholder="也可以直接从表格或群聊里复制粘贴名单文字（如：张三、李四、20260003 王五）……"></textarea>
+      <p class="roster-match-status" data-roster-status hidden></p>
+    </div>
+
+    {# 2. 本班成员手动勾选区 #}
+    <div class="target-picker-toolbar">
+      <input type="text" class="target-search-input" data-target-search placeholder="按姓名或学号筛选本班成员…" autocomplete="off">
+      <div class="target-picker-ops">
+        <span class="target-picked-count">已选 <strong data-target-count>0</strong> / {{ class_members|length }} 人</span>
+        <button type="button" class="preset-chip" data-target-select-all>全选当前</button>
+        <button type="button" class="preset-chip" data-target-clear>清空</button>
+      </div>
+    </div>
+
+    <div class="target-member-grid" data-target-grid>
+      {% for m in class_members %}
+        {% set is_checked = m.id in selected_target_ids %}
+        <label class="target-member-chip {{ 'is-checked' if is_checked }}" data-member-item data-search-key="{{ (m.name ~ ' ' ~ m.student_id)|lower }}">
+          <input type="checkbox" name="target_user_ids" value="{{ m.id }}" data-target-cb {{ 'checked' if is_checked }}>
+          <span class="target-member-name">{{ m.name }}</span>
+          <small class="target-member-sid">{{ m.student_id }}</small>
+        </label>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var wrap = document.querySelector("[data-target-config]");
+  if (!wrap || wrap._bound) return;
+  wrap._bound = true;
+
+  var matchUrl = wrap.getAttribute("data-match-url");
+  var scopeRadios = wrap.querySelectorAll("[data-target-scope]");
+  var panel = wrap.querySelector("[data-target-panel]");
+  var searchEl = wrap.querySelector("[data-target-search]");
+  var countEl = wrap.querySelector("[data-target-count]");
+  var btnAll = wrap.querySelector("[data-target-select-all]");
+  var btnClear = wrap.querySelector("[data-target-clear]");
+  var items = wrap.querySelectorAll("[data-member-item]");
+  var cbs = wrap.querySelectorAll("[data-target-cb]");
+
+  var fileEl = wrap.querySelector("[data-roster-file]");
+  var fileLabel = wrap.querySelector("[data-roster-file-label]");
+  var textEl = wrap.querySelector("[data-roster-text]");
+  var filterEl = wrap.querySelector("[data-roster-filter]");
+  var matchBtn = wrap.querySelector("[data-roster-match-btn]");
+  var statusEl = wrap.querySelector("[data-roster-status]");
+
+  function syncScope() {
+    var selected = false;
+    for (var i = 0; i < scopeRadios.length; i++) {
+      if (scopeRadios[i].checked && scopeRadios[i].value === "selected") {
+        selected = true;
+      }
+    }
+    if (panel) panel.hidden = !selected;
+  }
+
+  function syncCount() {
+    var n = 0;
+    for (var i = 0; i < cbs.length; i++) {
+      var checked = cbs[i].checked;
+      if (checked) n++;
+      var chip = cbs[i].closest("[data-member-item]");
+      if (chip) chip.classList.toggle("is-checked", checked);
+    }
+    if (countEl) countEl.textContent = String(n);
+  }
+
+  function setStatus(msg, isError) {
+    if (!statusEl) return;
+    statusEl.hidden = !msg;
+    statusEl.textContent = msg || "";
+    statusEl.classList.toggle("is-error", Boolean(isError));
+  }
+
+  function applyTargetIds(ids, replaceExisting) {
+    var idSet = {};
+    for (var i = 0; i < ids.length; i++) idSet[String(ids[i])] = true;
+    for (var j = 0; j < cbs.length; j++) {
+      var hit = Boolean(idSet[cbs[j].value]);
+      if (replaceExisting) {
+        cbs[j].checked = hit;
+      } else if (hit) {
+        cbs[j].checked = true;
+      }
+    }
+    // 自动切到「定向指定成员」
+    for (var k = 0; k < scopeRadios.length; k++) {
+      if (scopeRadios[k].value === "selected") scopeRadios[k].checked = true;
+    }
+    syncScope();
+    syncCount();
+  }
+
+  // 供一键解析通知脚本联动调用
+  window.ClassBoardApplyTargets = applyTargetIds;
+  window.ClassBoardOpenTargetPanel = function () {
+    for (var k = 0; k < scopeRadios.length; k++) {
+      if (scopeRadios[k].value === "selected") scopeRadios[k].checked = true;
+    }
+    syncScope();
+  };
+
+  for (var i = 0; i < scopeRadios.length; i++) {
+    scopeRadios[i].addEventListener("change", syncScope);
+  }
+  for (var j = 0; j < cbs.length; j++) {
+    cbs[j].addEventListener("change", syncCount);
+  }
+
+  if (searchEl) {
+    searchEl.addEventListener("input", function () {
+      var q = searchEl.value.trim().toLowerCase();
+      for (var i = 0; i < items.length; i++) {
+        var key = items[i].getAttribute("data-search-key") || "";
+        items[i].hidden = Boolean(q && key.indexOf(q) === -1);
+      }
+    });
+  }
+
+  if (btnAll) {
+    btnAll.addEventListener("click", function () {
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].hidden) continue;
+        var cb = items[i].querySelector("[data-target-cb]");
+        if (cb) cb.checked = true;
+      }
+      syncCount();
+    });
+  }
+
+  if (btnClear) {
+    btnClear.addEventListener("click", function () {
+      for (var i = 0; i < cbs.length; i++) cbs[i].checked = false;
+      syncCount();
+    });
+  }
+
+  if (fileEl && fileLabel) {
+    fileEl.addEventListener("change", function () {
+      if (fileEl.files && fileEl.files.length) {
+        fileLabel.textContent = "已选文件：" + fileEl.files[0].name;
+      } else {
+        fileLabel.textContent = "选择名单文件（.xlsx / .docx / .csv / .txt）";
+      }
+    });
+  }
+
+  if (matchBtn && matchUrl) {
+    matchBtn.addEventListener("click", function () {
+      var hasFile = fileEl && fileEl.files && fileEl.files.length > 0;
+      var rawText = textEl ? textEl.value.trim() : "";
+      if (!hasFile && !rawText) {
+        setStatus("请先选择名单表格（.xlsx/.docx/.csv/.txt）或在下方粘贴名单文字。", true);
+        return;
+      }
+      var fd = new FormData();
+      if (hasFile) fd.append("roster_file", fileEl.files[0]);
+      if (rawText) fd.append("raw_text", rawText);
+      if (filterEl && filterEl.value.trim()) fd.append("filter_hint", filterEl.value.trim());
+
+      matchBtn.disabled = true;
+      setStatus("正在读取表格并调用 AI 匹配本班成员…", false);
+      fetch(matchUrl, {
+        method: "POST",
+        credentials: "same-origin",
+        body: fd
+      })
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+          if (!data || !data.ok) {
+            throw new Error((data && data.error) || "识别失败");
+          }
+          var ids = data.matched_ids || [];
+          applyTargetIds(ids, true);
+          var parts = [];
+          parts.push((data.engine === "ai" ? "DeepSeek AI" : "精确比对") + " 已匹配勾选本班 " + ids.length + " 人");
+          if (data.file_name) parts.push("来源：" + data.file_name + (data.row_count ? "（" + data.row_count + " 行）" : ""));
+          if (data.note) parts.push(data.note);
+          if (data.unmatched_names && data.unmatched_names.length) {
+            parts.push("未在本班找到（可能未入班或外班）：" + data.unmatched_names.slice(0, 8).join("、") + (data.unmatched_names.length > 8 ? " 等" : ""));
+          }
+          setStatus(parts.join(" · "), ids.length === 0);
+        })
+        .catch(function (err) {
+          setStatus((err && err.message) || "名单识别失败，请重试或手动勾选。", true);
+        })
+        .then(function () {
+          matchBtn.disabled = false;
+        });
+    });
+  }
+
+  syncScope();
+  syncCount();
+})();
+</script>

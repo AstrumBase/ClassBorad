@@ -1,0 +1,43 @@
+{# 班级页公共头部：空间悬浮横幅 + 邀请码胶囊 + 液态分段模式切换 #}
+{% set is_admin = klass["role"] == "admin" %}
+<header class="class-header lg-class-banner">
+  <div class="class-banner-top">
+    <div class="class-banner-id">
+      <span class="class-banner-emblem" aria-hidden="true">{{ klass["name"][:1] }}</span>
+      <div class="class-banner-info">
+        <nav class="breadcrumb" aria-label="面包屑">
+          <a href="{{ url_for('index') }}">概览</a>
+          <span class="breadcrumb-sep">/</span>
+          <span>{{ klass["name"] }}</span>
+        </nav>
+        <h1 class="page-title">{{ klass["name"] }}</h1>
+        <div class="class-meta">
+          <span>{{ klass["semester"] }}</span>
+          {% if member_count is defined %}<span>{{ member_count }} 位成员</span>{% endif %}
+          <span class="role-tag {{ 'is-admin' if is_admin }}">{{ "管理员" if is_admin else "成员" }}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <div class="invite-chip">
+        <span class="invite-label">邀请码</span>
+        <code>{{ klass["invite_code"] }}</code>
+        <button type="button" class="copy-btn" data-copy="{{ klass['invite_code'] }}">复制</button>
+      </div>
+      {% if is_admin %}
+        <a class="button button-primary" href="{{ url_for('create_notice', class_id=klass['id']) }}">发布通知</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="class-banner-bar">
+    <nav class="tabs" aria-label="班级视图切换">
+      <a class="tab {{ 'is-active' if request.endpoint == 'class_detail' }}" href="{{ url_for('class_detail', class_id=klass['id']) }}">通知</a>
+      <a class="tab {{ 'is-active' if request.endpoint == 'board' }}" href="{{ url_for('board', class_id=klass['id']) }}">我的看板</a>
+      {% if is_admin %}
+        <a class="tab {{ 'is-active' if request.endpoint == 'class_admin.manage_class' }}" href="{{ url_for('class_admin.manage_class', class_id=klass['id']) }}">班级管理</a>
+      {% endif %}
+    </nav>
+  </div>
+</header>

@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% set m_title = "私密待办" %}
+{% block title %}个人私密待办{% endblock %}
+{% block content %}
+<section class="personal-page-head">
+  <div>
+    <div class="personal-title-group">
+      <h1 class="page-title">个人私密待办</h1>
+      <span class="private-lock-pill" title="仅自己可见，班委与同学均无法查看">
+        <svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>
+        仅自己可见
+      </span>
+    </div>
+    <p class="page-sub">独立于班级任务的私人备忘与学习计划，支持点击左侧状态胶囊在「待办 → 进行中 → 已完成」间一键循环。</p>
+  </div>
+
+  <div class="personal-kpis" aria-label="私人待办统计">
+    <div class="hero-kpi">
+      <span>未完成</span>
+      <strong data-pt-stat-open>0</strong>
+    </div>
+    <div class="hero-kpi">
+      <span>进行中</span>
+      <strong data-pt-stat-doing>0</strong>
+    </div>
+    <div class="hero-kpi">
+      <span>已完成</span>
+      <strong data-pt-stat-done>0</strong>
+    </div>
+  </div>
+</section>
+
+<section class="panel personal-panel personal-page-card" data-personal-panel>
+  <header class="panel-head personal-head">
+    <h2>任务清单</h2>
+    <div class="segmented personal-filter-tabs" role="group" aria-label="筛选个人待办">
+      <button type="button" class="filter-chip active" data-pt-filter="open">未完成</button>
+      <button type="button" class="filter-chip" data-pt-filter="all">全部</button>
+      <button type="button" class="filter-chip" data-pt-filter="done">已完成</button>
+    </div>
+  </header>
+
+  <div class="personal-body">
+    <form class="pt-add-form is-page" data-pt-form>
+      <input type="text" name="title" class="pt-title-input" placeholder="记一条私人待办（如：复习高数第三章、抢选修课、准备实验预习）…" maxlength="100" autocomplete="off" required>
+      <div class="pt-add-controls">
+        <select name="priority" class="pt-select" aria-label="优先级">
+          <option value="normal" selected>普通优先级</option>
+          <option value="high">高优先级</option>
+          <option value="low">低优先级</option>
+        </select>
+        <input type="date" name="due_date" class="pt-date-input" aria-label="可选截止日期">
+        <button type="submit" class="button button-primary button-sm pt-add-btn">添加待办</button>
+      </div>
+    </form>
+
+    <ul class="pt-list is-page" data-pt-list></ul>
+    <div class="pt-empty" data-pt-empty hidden>
+      <p>还没有私人待办</p>
+      <small>这里记录的复习计划与个人安排仅对你自己可见，电脑与手机实时同步。</small>
+    </div>
+  </div>
+
+  <script type="application/json" data-pt-json>{{ personal_todos | tojson }}</script>
+</section>
+{% endblock %}

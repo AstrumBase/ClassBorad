@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% set m_back = url_for('class_detail', class_id=klass['id']) %}
+{% set m_title = "提交材料" %}
+{% set m_hide_tabbar = true %}
+{% block title %}提交材料 · {{ notice["title"] }}{% endblock %}
+{% block content %}
+<header class="page-header page-header-form">
+  <div>
+    <nav class="breadcrumb" aria-label="面包屑">
+      <a href="{{ url_for('index') }}">概览</a>
+      <span class="breadcrumb-sep">/</span>
+      <a href="{{ url_for('class_detail', class_id=klass['id']) }}">{{ klass["name"] }}</a>
+      <span class="breadcrumb-sep">/</span>
+      <span>提交材料</span>
+    </nav>
+    <h1 class="page-title">{{ notice["title"] }}</h1>
+    <div class="class-meta">
+      <span class="tag-pill tag-{{ notice_tag }}">{{ notice_tag_label }}</span>
+      <span>{{ notice["creator_name"] }} 发布</span>
+      {% if deadline_display %}<span>截止 {{ deadline_display }}</span>{% endif %}
+      <span class="sub-tag is-req">支持：{{ allowed_labels|join(' / ') }}</span>
+      {% if existing %}
+        <span class="sub-tag review-{{ existing['review_status'] }}">{{ existing_review_label }}（{{ existing["updated_at"][:16] }}）</span>
+      {% endif %}
+    </div>
+  </div>
+  {% if klass["role"] == "admin" %}
+    <div class="header-actions">
+      <a class="button button-ghost button-sm"
+         href="{{ url_for('class_admin.notice_submissions', class_id=klass['id'], notice_id=notice['id']) }}">查看全班产物</a>
+    </div>
+  {% endif %}
+</header>
+
+{% if existing and existing["review_status"] == "rejected" %}
+  <section class="reject-hero" role="alert">
+    <div class="reject-hero-head">
+      <span class="reject-pulse-dot" aria-hidden="true"></span>
+      <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.2 14.2 13H1.8L8 2.2z"/><path d="M8 6.4v3.1M8 11.4h.01"/></svg>
+      <strong>班委已驳回你的提交，请按下方意见修改后重新提交</strong>
+    </div>
+    <p class="reject-hero-note">驳回原因：{{ existing["review_note"] or "请按要求修改后重新提交" }}</p>
+  </section>
+{% endif %}
+
+<div class="form-layout">
+  <form method="post" enctype="multipart/form-data" class="form form-panel" data-submit-form>
+    {% if existing and existing["review_status"] == "approved" %}
+      <div class="approve-banner">
+        <strong>已审核通过</strong>{% if existing["review_note"] %}：{{ existing["review_note"] }}{% endif %}
+      </div>
+    {% endif %}
+
+    <div class="submit-notice-box">
+      {% if action_guide_steps %}
+        <div class="action-guide-card is-compact">
+          <div class="action-guide-head">
+            <strong>操作提示</strong>
+            <small>按顺序完成以下 {{ action_guide_steps|length }} 步</small>
+          </div>
+          <ol class="action-guide-list">
+            {% for step in action_guide_steps %}
+              <li>{{ step }}</li>
+            {% endfor %}
+          </ol>
+        </div>
+      {% endif %}
+      {% if external_form_url %}
+        <div class="external-form-card is-compact">
+          <div class="external-form-info">
+            <span class="form-plat-badge plat-{{ external_form_platform[0] }}">{{ external_form_platform[1] }}</span>
+            <div class="external-form-meta">
+              <strong>{{ external_form_title or "在线报名 / 登记表格" }}</strong>
+              <small>如任务要求填写外部共享文档，请先点击前往填写</small>
+            </div>
+          </div>
+          <a class="button button-primary button-sm" href="{{ external_form_url }}" target="_blank" rel="noopener">打开去填写 ↗</a>
+        </div>
+      {% endif %}
+      <div class="submit-notice-content">{{ notice["content"] }}</div>
+      {% if notice_attachments %}
+        <div class="notice-attachments is-compact">
+          <span class="notice-att-label">通知附件 / 空白模板（点击下载）</span>
+          <ul class="notice-att-list">
+            {% for att in notice_attachments %}
+              <li>
+                <a class="notice-att-item" href="{{ url_for('class_admin.serve_notice_attachment', att_id=att.id, download=1) }}">
+                  <span class="doc-badge">{{ "图片" if att.file_kind == "image" else "附件" }}</span>
+                  <span class="notice-att-name">{{ att.orig_name }}</span>
+                  <small>{{ att.size_display }}</small>
+                  <em class="notice-att-dl">下载</em>
+                </a>
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endif %}
+      {% if notice["submission_hint"] %}
+        <p class="submit-hint">提交要求：{{ notice["submission_hint"] }}</p>
+      {% endif %}
+    </div>
+
+    {% if form_fields %}
+      <div class="inapp-form-card">
+        <div class="inapp-form-head">
+          <strong>在线填表信息</strong>
+          <small>学号（{{ g.user["student_id"] }}）与姓名（{{ g.user["name"] }}）已自动关联，填写下方各项即可汇总导出表格</small>
+        </div>
+        <div class="inapp-form-grid">
+          {% for fname in form_fields %}
+            <label class="field">
+              <span class="field-label">{{ fname }}</span>
+              <input type="text" name="ff_{{ loop.index0 }}" value="{{ prefill_answers.get(fname, '') }}"
+                     placeholder="请输入{{ fname }}" maxlength="300">
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+
+    {% if allow_text %}
+      <label class="field">
+        <span class="field-label">{{ "补充说明" if form_fields else "文字内容" }} {% if form_fields or allow_files %}<em>可选</em>{% endif %}</span>
+        <textarea name="content_text" rows="{{ 3 if form_fields else 5 }}" maxlength="5000"
+                  placeholder="{{ '如有其他需要说明的情况可填在此处……' if form_fields else '填写说明、心得、选题或在线链接……' }}">{{ existing["content_text"] if existing else "" }}</textarea>
+      </label>
+    {% endif %}
+
+    {% if allow_files %}
+      <div class="field">
+        <span class="field-label">上传附件 <em>最多 {{ max_files }} 个，单次合计 ≤ 100 MB</em></span>
+        <label class="upload-drop">
+          <input type="file" name="files" multiple accept="{{ accept_attr }}" data-file-input>
+          <span class="upload-drop-title">点击选择文件，支持多选</span>
+          <span class="upload-drop-sub">
+            允许：{{ allowed_labels|reject('equalto', '文字')|join('、') }}
+            （照片 jpg/png/webp · 视频 mp4/mov/webm · 文档 pdf/docx/pptx/xlsx/zip 等）
+          </span>
+        </label>
+        <ul class="picked-files" data-picked-files hidden></ul>
+      </div>
+    {% endif %}
+
+    {% if existing_files %}
+      <div class="field">
+        <span class="field-label">已提交的附件（勾选可在保存时删除）</span>
+        <ul class="existing-files">
+          {% for f in existing_files %}
+            <li class="existing-file kind-{{ f.file_kind }}">
+              <div class="existing-file-preview">
+                {% if f.file_kind == "image" %}
+                  <a href="{{ url_for('class_admin.serve_submission_file', file_id=f.id) }}" target="_blank" rel="noopener">
+                    <img src="{{ url_for('class_admin.serve_submission_file', file_id=f.id) }}" alt="{{ f.orig_name }}" loading="lazy">
+                  </a>
+                {% elif f.file_kind == "video" %}
+                  <video src="{{ url_for('class_admin.serve_submission_file', file_id=f.id) }}" controls preload="metadata"></video>
+                {% else %}
+                  <span class="doc-badge">DOC</span>
+                {% endif %}
+              </div>
+              <div class="existing-file-meta">
+                <a class="existing-file-name" href="{{ url_for('class_admin.serve_submission_file', file_id=f.id, download=1) }}">{{ f.orig_name }}</a>
+                <small>{{ f.size_display }} · {{ f.created_at[:16] }}</small>
+              </div>
+              <label class="remove-check">
+                <input type="checkbox" name="remove_file_ids" value="{{ f.id }}">
+                <span>删除</span>
+              </label>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+
+    <div class="form-actions">
+      <a class="button button-ghost" href="{{ url_for('class_detail', class_id=klass['id']) }}">返回</a>
+      <button class="button {{ 'button-reject-submit' if (existing and existing['review_status'] == 'rejected') else 'button-primary' }}" type="submit">
+        {% if existing and existing['review_status'] == 'rejected' %}
+          重新提交审核
+        {% elif existing %}
+          更新提交
+        {% else %}
+          确认提交
+        {% endif %}
+      </button>
+    </div>
+  </form>
+
+  <aside class="help-panel">
+    <h2 class="help-title">提交说明</h2>
+    <ul class="help-list">
+      <li>提交后会自动将你的对应待办标为「已完成」</li>
+      <li>可随时回来修改文字、补传或删除附件</li>
+      <li>仅你本人和班级管理员可查看你提交的材料</li>
+    </ul>
+  </aside>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var input = document.querySelector("[data-file-input]");
+  var list = document.querySelector("[data-picked-files]");
+  if (!input || !list) return;
+  function fmt(bytes) {
+    if (bytes < 1024) return bytes + " B";
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+    return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+  }
+  input.addEventListener("change", function () {
+    list.innerHTML = "";
+    var files = input.files;
+    if (!files || !files.length) {
+      list.hidden = true;
+      return;
+    }
+    list.hidden = false;
+    for (var i = 0; i < files.length; i++) {
+      var li = document.createElement("li");
+      var name = document.createElement("span");
+      name.textContent = files[i].name;
+      var size = document.createElement("small");
+      size.textContent = fmt(files[i].size);
+      li.appendChild(name);
+      li.appendChild(size);
+      list.appendChild(li);
+    }
+  });
+})();
+</script>
+{% endblock %}

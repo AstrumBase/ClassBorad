@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% set m_back = url_for('index') %}
+{% set m_title = klass["name"] %}
+{% block title %}班级管理 · {{ klass["name"] }}{% endblock %}
+{% block content %}
+{% include "_class_header.html" %}
+
+<div class="manage-grid">
+  {# 班级信息与邀请码 #}
+  <section class="panel manage-panel">
+    <header class="panel-head">
+      <h2>班级设置</h2>
+      <span class="panel-meta">修改后对全班生效</span>
+    </header>
+    <div class="panel-body">
+      <form method="post" action="{{ url_for('class_admin.update_class_settings', class_id=klass['id']) }}" class="form">
+        <div class="field-row">
+          <label class="field">
+            <span class="field-label">班级名称</span>
+            <input type="text" name="name" value="{{ klass['name'] }}" maxlength="60" required>
+          </label>
+          <label class="field">
+            <span class="field-label">学期</span>
+            <input type="text" name="semester" value="{{ klass['semester'] }}" maxlength="30" required>
+          </label>
+        </div>
+        <div class="manage-inline-actions">
+          <button type="submit" class="button button-primary button-sm">保存信息</button>
+        </div>
+      </form>
+
+      <div class="manage-divider"></div>
+
+      <div class="invite-manage">
+        <div>
+          <strong class="manage-sub-title">班级邀请码</strong>
+          <p class="manage-sub-desc">如邀请码泄露给外班同学，可以重置；旧邀请码会立刻失效。</p>
+        </div>
+        <div class="invite-manage-ops">
+          <div class="invite-chip">
+            <code>{{ klass["invite_code"] }}</code>
+            <button type="button" class="copy-btn" data-copy="{{ klass['invite_code'] }}">复制</button>
+          </div>
+          <form method="post" action="{{ url_for('class_admin.reset_invite_code', class_id=klass['id']) }}"
+                onsubmit="return confirm('确定重置邀请码吗？重置后旧邀请码将无法入班。');">
+            <button type="submit" class="button button-ghost button-sm">重置邀请码</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {# 成员权限管理 #}
+  <section class="panel manage-panel">
+    <header class="panel-head">
+      <h2>成员管理</h2>
+      <span class="panel-meta">共 {{ member_count }} 人 · {{ admin_count }} 位管理员</span>
+    </header>
+    <ul class="member-list">
+      {% for m in members %}
+        {% set is_row_creator = m.id == klass["admin_id"] %}
+        {% set is_self = m.id == g.user["id"] %}
+        <li class="member-row">
+          <span class="avatar">{{ m.name[:1] }}</span>
+          <div class="member-info">
+            <div class="member-name-line">
+              <strong>{{ m.name }}</strong>
+              <span class="member-sid">{{ m.student_id }}</span>
+              {% if is_row_creator %}
+                <span class="role-tag is-admin">创建者</span>
+              {% elif m.role == "admin" %}
+                <span class="role-tag is-admin">管理员</span>
+              {% else %}
+                <span class="role-tag">成员</span>
+              {% endif %}
+              {% if is_self %}<span class="self-tag">我</span>{% endif %}
+            </div>
+            <div class="member-stats">
+              待办 {{ m.done_todos }} / {{ m.total_todos }}
+              · 已交产物 {{ m.submission_count }} 份
+              · 加入于 {{ m.joined_at[:10] }}
+            </div>
+          </div>
+
+          <div class="member-ops">
+            {% if not is_row_creator %}
+              {% if m.role == "member" %}
+                <form method="post" action="{{ url_for('class_admin.change_member_role', class_id=klass['id'], user_id=m.id) }}">
+                  <input type="hidden" name="role" value="admin">
+                  <button type="submit" class="button button-ghost button-sm">设为管理员</button>
+                </form>
+              {% elif admin_count > 1 %}
+                <form method="post" action="{{ url_for('class_admin.change_member_role', class_id=klass['id'], user_id=m.id) }}"
+                      onsubmit="return confirm('确定取消 {{ m.name|e }} 的管理员权限吗？');">
+                  <input type="hidden" name="role" value="member">
+                  <button type="submit" class="button button-ghost button-sm">取消管理员</button>
+                </form>
+              {% endif %}
+
+              {% if not is_self and (m.role != "admin" or is_creator) %}
+                <form method="post" action="{{ url_for('class_admin.reset_member_password', class_id=klass['id'], user_id=m.id) }}"
+                      onsubmit="return confirm('确定重置 {{ m.name|e }}（{{ m.student_id }}）的登录密码吗？系统将生成一个新的随机临时密码，原密码立即失效。');">
+                  <button type="submit" class="button button-ghost button-sm">重置密码</button>
+                </form>
+                <form method="post" action="{{ url_for('class_admin.remove_member', class_id=klass['id'], user_id=m.id) }}"
+                      onsubmit="return confirm('确定将 {{ m.name|e }}（{{ m.student_id }}）移出班级吗？该成员在本班的待办与提交记录会被清除。');">
+                  <button type="submit" class="button button-danger button-sm">移出</button>
+                </form>
+              {% endif %}
+            {% endif %}
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  {# 危险操作：仅创建者可解散班级 #}
+  {% if is_creator %}
+    <section class="panel manage-panel danger-panel">
+      <header class="panel-head">
+        <h2>解散班级</h2>
+        <span class="panel-meta">仅班级创建者可见</span>
+      </header>
+      <div class="panel-body">
+        <p class="danger-desc">解散后会永久删除本班的所有通知、成员待办和已收集的任务产物，无法恢复。请输入完整的班级名称 <strong>{{ klass["name"] }}</strong> 以确认：</p>
+        <form method="post" action="{{ url_for('class_admin.delete_class', class_id=klass['id']) }}" class="danger-form"
+              onsubmit="return confirm('最后确认：确定永久解散「{{ klass.name|e }}」吗？');">
+          <input type="text" name="confirm_name" placeholder="输入「{{ klass['name'] }}」" required autocomplete="off">
+          <button type="submit" class="button button-danger">确认解散</button>
+        </form>
+      </div>
+    </section>
+  {% endif %}
+</div>
+{% endblock %}

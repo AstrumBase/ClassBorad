@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block title %}学习周报{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ url_for('static', filename='report.css') }}?v={{ asset_version }}">{% endblock %}
+{% block content %}
+{% set tw = report.this_week %}
+{% set lw = report.last_week %}
+
+<section class="report-head">
+  <div>
+    <p class="report-kicker">{{ report.monday }} — {{ report.sunday }}</p>
+    <h1 class="report-title">学习周报</h1>
+    <p class="report-sub">汇总本周的待办完成、专注时长与各班进度。</p>
+  </div>
+  <div class="report-actions">
+    <button type="button" class="button button-ghost" data-report-copy>复制文字版</button>
+    <button type="button" class="button button-ghost" data-report-print>打印 / 存 PDF</button>
+  </div>
+</section>
+
+<div class="report-card" data-report-card>
+  <header class="report-card-head">
+    <span class="report-badge mood-{{ report.mood }}">{{ report.headline }}</span>
+    <span class="report-range">{{ report.monday }} ~ {{ report.sunday }}</span>
+  </header>
+
+  <div class="report-metrics">
+    <div class="report-metric">
+      <span class="report-metric-label">本周完成</span>
+      <strong>{{ tw.done }}</strong>
+      <span class="report-metric-delta {{ 'is-up' if report.delta > 0 else ('is-down' if report.delta < 0 else '') }}">
+        {% if report.delta > 0 %}↑ {{ report.delta }}{% elif report.delta < 0 %}↓ {{ -report.delta }}{% else %}持平{% endif %} 较上周
+      </span>
+    </div>
+    <div class="report-metric">
+      <span class="report-metric-label">完成率</span>
+      <strong>{{ tw.rate }}<small>%</small></strong>
+      <span class="report-metric-delta">共 {{ tw.total }} 项待办</span>
+    </div>
+    <div class="report-metric">
+      <span class="report-metric-label">专注时长</span>
+      <strong>{{ tw.focus }}<small>分</small></strong>
+      <span class="report-metric-delta">上周 {{ lw.focus }} 分</span>
+    </div>
+    <div class="report-metric">
+      <span class="report-metric-label">连续完成</span>
+      <strong>{{ report.streak }}<small>天</small></strong>
+      <span class="report-metric-delta">本周新增 {{ report.new_count }} 项</span>
+    </div>
+  </div>
+
+  <div class="report-body">
+    <section class="report-block">
+      <h2>每日完成</h2>
+      <div class="report-bars">
+        {% for day in report.days %}
+          <div class="report-bar-col{{ ' is-today' if day.is_today }}">
+            <span class="report-bar-value">{{ day.count if day.count else '' }}</span>
+            <div class="report-bar-track">
+              <i class="report-bar-fill" style="height: {{ day.percent if day.percent > 4 else 4 }}%"></i>
+            </div>
+            <span class="report-bar-label">{{ day.label }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="report-block">
+      <h2>班级推进</h2>
+      {% if report.classes %}
+        <ul class="report-classes">
+          {% for item in report.classes %}
+            <li>
+              <div class="report-class-top">
+                <a href="{{ url_for('class_detail', class_id=item.id) }}">{{ item.name }}</a>
+                <span>{{ item.done }} / {{ item.total }}</span>
+              </div>
+              <div class="report-class-track"><i style="width: {{ item.percent }}%"></i></div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="report-empty">还没有加入班级。</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <footer class="report-foot">
+    <p class="report-advice">{{ report.advice }}</p>
+    <span class="report-sign">ClassBoard · {{ g.user["name"] }} · {{ g.user["student_id"] }}</span>
+  </footer>
+</div>
+
+{# ===== 学习节奏（从概览迁移至学习周报，统一复盘与趋势分析） ===== #}
+<section class="panel heat-panel rhythm-panel report-rhythm-panel" data-rhythm-panel data-today="{{ today_iso }}" data-streak="{{ streak }}">
+  <header class="panel-head rhythm-head">
+    <div>
+      <h2>学习节奏</h2>
+      <span class="panel-meta" data-rhythm-subtitle>近一年完成 {{ heat_total }} 项 · 活跃 {{ heat_active }} 天</span>
+    </div>
+    <div class="segmented rhythm-tabs" role="tablist" aria-label="切换学习节奏视图">
+      <button type="button" class="filter-chip active" role="tab" aria-selected="true" data-rhythm-mode="7d">近 7 天</button>
+      <button type="button" class="filter-chip" role="tab" aria-selected="false" data-rhythm-mode="28d">近 4 周</button>
+      <button type="button" class="filter-chip" role="tab" aria-selected="false" data-rhythm-mode="12w">近 12 周</button>
+    </div>
+  </header>
+
+  <div class="rhythm-body">
+    <div class="rhythm-side">
+      <button type="button" class="rhythm-ring-card" data-rhythm-goal-btn title="点击切换每日目标（1 / 2 / 3 / 5 项）">
+        <div class="rhythm-ring-wrap" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="48" height="48">
+            <circle class="rhythm-ring-bg" cx="24" cy="24" r="19"/>
+            <circle class="rhythm-ring-fg" data-rhythm-ring cx="24" cy="24" r="19" stroke-dasharray="119.38" stroke-dashoffset="119.38"/>
+          </svg>
+          <span class="rhythm-ring-pct" data-rhythm-pct>0%</span>
+        </div>
+        <div class="rhythm-ring-meta">
+          <strong>今日目标</strong>
+          <small data-rhythm-goal-text>已完成 0 / 2 项 · 点此调目标</small>
+        </div>
+      </button>
+
+      <div class="rhythm-summary">
+        <div class="rhythm-stat">
+          <span>本周完成</span>
+          <strong data-rhythm-week>0<em>项</em></strong>
+        </div>
+        <div class="rhythm-stat">
+          <span>连续活跃</span>
+          <strong>{{ streak }}<em>天</em></strong>
+        </div>
+        <div class="rhythm-stat">
+          <span>近30天活跃</span>
+          <strong data-rhythm-m30>0<em>天</em></strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="rhythm-main">
+      <div class="rhythm-stage-box">
+        <div class="rhythm-stage" data-rhythm-stage></div>
+      </div>
+
+      <div class="rhythm-foot">
+        <span class="rhythm-readout-pill">
+          <i class="rhythm-readout-dot" aria-hidden="true"></i>
+          <span class="rhythm-readout" data-rhythm-readout>滑动或点击柱条查看每日完成情况</span>
+        </span>
+        <span class="rhythm-tip">点击左侧圆环可调整每日目标</span>
+      </div>
+    </div>
+  </div>
+
+  <script type="application/json" data-rhythm-json>{{ heat_days[-84:] | tojson }}</script>
+</section>
+
+<section class="report-tips">
+  <h2>导出说明</h2>
+  <ol>
+    <li>点「复制文字版」，可直接粘贴到班级群或笔记里。</li>
+    <li>点「打印 / 存 PDF」，在打印窗口选择「另存为 PDF」即可保存。</li>
+  </ol>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='report.js') }}?v={{ asset_version }}"></script>
+{% endblock %}

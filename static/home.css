@@ -1,0 +1,1429 @@
+/* ==========================================================================
+   ClassBoard · 首页增强层（hero / 每日一言 / 天气 / 今日三件 / 热力图 / 命令面板 / 专注钟）
+   与 style.css 同源变量，单独成文件便于回退：删掉 base.html 里的这一行即恢复原样。
+   ========================================================================== */
+
+/* ---------- Hero ---------- */
+.hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 22px;
+  align-items: stretch;
+  padding: 24px 26px;
+  margin-bottom: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background:
+    radial-gradient(120% 90% at 0% 0%, var(--glow-a) 0%, transparent 56%),
+    var(--surface);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.hero-main {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.hero-kicker {
+  margin: 0 0 6px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-title {
+  margin: 0 0 8px;
+  font-size: 1.6rem;
+  line-height: 1.22;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  text-wrap: balance;
+}
+
+.hero-sub {
+  margin: 0 0 20px;
+  max-width: 48ch;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: var(--text-2);
+  text-wrap: pretty;
+}
+
+.hero-sub .text-warn {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hero-actions kbd {
+  margin-left: 5px;
+  padding: 1px 5px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--text-3);
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--surface-2);
+}
+
+.hero-side {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 10px;
+  min-width: 0;
+}
+
+.glass-card {
+  position: relative;
+  padding: 14px 15px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  transition: border-color 0.16s ease;
+}
+
+.glass-card:hover {
+  border-color: var(--border-strong);
+}
+
+/* ---------- 每日一言 ---------- */
+.quote-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 15px 14px;
+  overflow: hidden;
+}
+
+.quote-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.quote-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--text-3);
+}
+
+.quote-kicker::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.85;
+}
+
+.quote-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.quote-action {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--text-3);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: color 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.quote-action:hover,
+.quote-action:focus-visible {
+  color: var(--accent);
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.quote-action:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.quote-action .ico-done {
+  display: none;
+}
+
+.quote-action.is-copied {
+  color: var(--accent);
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.quote-action.is-copied .ico-copy {
+  display: none;
+}
+
+.quote-action.is-copied .ico-done {
+  display: block;
+}
+
+.quote-text {
+  margin: 0;
+  padding-left: 11px;
+  border-left: 2px solid var(--accent-line);
+  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif;
+  font-size: 14px;
+  line-height: 1.72;
+  letter-spacing: 0.01em;
+  color: var(--text);
+  min-height: 3.4em;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.quote-source {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--text-3);
+  text-align: right;
+  transition: opacity 0.2s ease;
+}
+
+.quote-source:not(:empty)::before {
+  content: "";
+  width: 14px;
+  height: 1px;
+  background: var(--border-strong);
+}
+
+.quote-card.is-loading .quote-text,
+.quote-card.is-loading .quote-source {
+  opacity: 0.42;
+}
+
+.quote-card.is-fresh .quote-text {
+  animation: cb-quote-in 0.26s ease;
+}
+
+@keyframes cb-quote-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.is-spin {
+  animation: cb-spin 0.6s linear infinite;
+}
+
+.quote-action.is-spin svg {
+  animation: cb-spin 0.65s linear infinite;
+}
+
+.quote-action.is-spin {
+  animation: none;
+}
+
+@keyframes cb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- 天气 ---------- */
+.weather-card {
+  padding: 12px 14px;
+}
+
+.weather-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.weather-emoji {
+  font-size: 24px;
+  line-height: 1;
+  flex: none;
+}
+
+.weather-temp {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+
+.weather-temp strong {
+  font-size: 22px;
+  font-weight: 620;
+  letter-spacing: -0.02em;
+}
+
+.weather-temp span {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.weather-controls {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.weather-city-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 146px;
+  height: 26px;
+  padding: 0 8px 0 9px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-2);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.weather-city-btn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.weather-city-btn svg {
+  flex: none;
+  color: var(--text-3);
+}
+
+.weather-city-btn:hover {
+  color: var(--accent);
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.weather-city-btn:hover svg {
+  color: var(--accent);
+}
+
+.weather-geo {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--text-3);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: color 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.weather-geo:hover,
+.weather-geo.is-active {
+  color: var(--accent);
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.weather-desc {
+  margin: 6px 0 2px;
+  font-size: 12px;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.weather-meta {
+  color: var(--text-3);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.weather-advice {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--text-3);
+  line-height: 1.5;
+}
+
+.weather-advice.is-note {
+  color: var(--warn);
+}
+
+/* ---------- 城市选择浮层 / 手机抽屉 ---------- */
+body.city-sheet-open {
+  overflow: hidden;
+}
+
+.city-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 85;
+  pointer-events: none;
+}
+
+.city-backdrop {
+  display: none;
+}
+
+.city-pop {
+  position: fixed;
+  pointer-events: auto;
+  width: 304px;
+  max-height: min(440px, calc(100vh - 24px));
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 14px 36px rgba(20, 22, 24, 0.18);
+  animation: cb-rise 0.14s ease;
+}
+
+.city-pop-handle {
+  display: none;
+}
+
+.city-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.city-pop-head strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.city-pop-close {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-3);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.city-pop-close:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.city-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 8px 0 10px;
+  height: 34px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text-3);
+}
+
+.city-search:focus-within {
+  border-color: var(--accent);
+  background: var(--surface);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.city-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.city-search input::placeholder {
+  color: var(--text-3);
+}
+
+.city-search-clear {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-3);
+  font-size: 14px;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.city-search-clear:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.city-pop-loc {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.city-loc-btn {
+  height: 30px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.city-loc-btn:hover {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.city-loc-btn.is-subtle {
+  color: var(--text-2);
+  background: var(--surface-2);
+  border-color: var(--border);
+}
+
+.city-loc-btn.is-subtle:hover {
+  color: var(--text);
+  background: var(--hover);
+  border-color: var(--border-strong);
+}
+
+.city-pop-body {
+  margin-top: 10px;
+  overflow-y: auto;
+  min-height: 100px;
+  flex: 1;
+}
+
+.city-sec-title {
+  margin: 2px 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+  letter-spacing: 0.02em;
+}
+
+.city-sec-title + .city-pop-list {
+  margin-bottom: 10px;
+}
+
+.city-pop-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.city-pop-list.is-recent {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.city-pop-item {
+  padding: 6px 4px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text-2);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.city-pop-item:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+
+.city-pop-item.is-active {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+  font-weight: 500;
+}
+
+.city-results {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.city-result-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.city-result-item:hover,
+.city-result-item.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.city-result-name {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.city-result-sub {
+  flex: none;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.city-empty {
+  margin: 14px 0 8px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.city-direct-btn {
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px dashed var(--accent-line);
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.city-direct-btn:hover {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-style: solid;
+}
+
+.weather-card.is-loading .weather-emoji {
+  animation: cb-breathe 1.6s ease-in-out infinite;
+}
+
+@keyframes cb-breathe {
+  0%, 100% { opacity: 0.45; transform: scale(0.96); }
+  50% { opacity: 1; transform: scale(1.04); }
+}
+
+/* ---------- 指标条 ---------- */
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1px;
+  margin-bottom: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--border);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.metric {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 13px 16px;
+  background: var(--surface);
+}
+
+.metric-label {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.metric-value {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.metric-value em {
+  margin-left: 2px;
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: 500;
+  color: var(--text-3);
+}
+
+.metric.is-alert .metric-value {
+  color: var(--warn);
+}
+
+/* ---------- 今日三件 ---------- */
+.top3-panel {
+  margin-bottom: 16px;
+  overflow: hidden;
+}
+
+.top3-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.top3-item {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  transition: background-color 0.14s ease;
+}
+
+.top3-item:first-child {
+  border-top: 0;
+}
+
+.top3-item:hover {
+  background: var(--surface-2);
+}
+
+.top3-rank {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  border-radius: 50%;
+}
+
+.top3-item:first-child .top3-rank {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.top3-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.top3-body strong {
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.top3-body small {
+  font-size: 11.5px;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.top3-body:hover {
+  text-decoration: none;
+}
+
+.top3-body:hover strong {
+  color: var(--accent);
+}
+
+.top3-side {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.top3-focus {
+  height: 28px;
+  padding: 0 11px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--r);
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.top3-focus:hover {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+/* ---------- 热力图 ---------- */
+.heat-panel {
+  margin-bottom: 16px;
+}
+
+.heat-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px 14px;
+  /* 53 周在窄屏放不下时横向滚动，星期标签吸附在左侧，避免顶出页面 */
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+
+.heat-wrap::-webkit-scrollbar {
+  height: 6px;
+}
+
+.heat-wrap::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 3px;
+}
+
+.heat-wrap::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.heat-months {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc(var(--heat-cell, 12px) + 3px);
+  gap: 0;
+  height: 14px;
+  margin-left: 26px;
+  overflow: hidden;
+  font-size: 10px;
+  line-height: 14px;
+  color: var(--text-3);
+  min-width: max-content;
+}
+
+.heat-months span {
+  grid-row: 1;
+  white-space: nowrap;
+}
+
+.heat-body {
+  display: flex;
+  gap: 6px;
+  padding-bottom: 2px;
+}
+
+.heat-days {
+  display: grid;
+  grid-template-rows: repeat(7, var(--heat-cell, 12px));
+  gap: 3px;
+  width: 20px;
+  flex: none;
+  font-size: 10px;
+  line-height: 12px;
+  color: var(--text-3);
+  text-align: right;
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+
+.heat-days span {
+  height: var(--heat-cell, 12px);
+  line-height: var(--heat-cell, 12px);
+}
+
+.heat-grid {
+  display: grid;
+  grid-template-rows: repeat(7, var(--heat-cell, 12px));
+  grid-auto-flow: column;
+  grid-auto-columns: var(--heat-cell, 12px);
+  gap: 3px;
+  flex: none;
+}
+
+.heat-cell {
+  display: block;
+  width: var(--heat-cell, 12px);
+  height: var(--heat-cell, 12px);
+  border-radius: 3px;
+  background: var(--heat-0);
+  transition: transform 0.12s ease, outline-color 0.12s ease;
+  outline: 1px solid transparent;
+}
+
+.heat-cell.heat-l1 { background: var(--heat-1); }
+.heat-cell.heat-l2 { background: var(--heat-2); }
+.heat-cell.heat-l3 { background: var(--heat-3); }
+.heat-cell.heat-l4 { background: var(--heat-4); }
+
+.heat-cell.is-hover {
+  outline-color: var(--text);
+  transform: scale(1.22);
+}
+
+.heat-legend {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.heat-legend .heat-cell {
+  width: 10px;
+  height: 10px;
+}
+
+.heat-legend span:first-child {
+  margin-right: 2px;
+}
+
+.heat-legend span:last-child {
+  margin-left: 2px;
+}
+
+/* ---------- 命令面板 ---------- */
+.command-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: none;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12vh 16px 0;
+  background: var(--overlay);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+
+.command-overlay.is-open {
+  display: flex;
+  animation: cb-fade 0.14s ease;
+}
+
+@keyframes cb-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.command-box {
+  width: 100%;
+  max-width: 560px;
+  max-height: 62vh;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 18px 48px rgba(20, 22, 24, 0.24);
+  overflow: hidden;
+  animation: cb-rise 0.16s ease;
+}
+
+@keyframes cb-rise {
+  from { transform: translateY(-6px) scale(0.99); }
+  to { transform: none; }
+}
+
+.command-input {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-3);
+}
+
+.command-input input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.command-input input::placeholder {
+  color: var(--text-3);
+}
+
+.command-input kbd {
+  padding: 1px 6px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--text-3);
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+}
+
+.command-results {
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.command-item {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  grid-template-areas: "kind title" "kind sub";
+  gap: 2px 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.command-item:hover,
+.command-item:focus-visible {
+  background: var(--hover);
+  outline: 0;
+}
+
+.command-kind {
+  grid-area: kind;
+  align-self: center;
+  font-size: 10.5px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 4px;
+  text-align: center;
+  padding: 2px 0;
+}
+
+.command-title {
+  grid-area: title;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.command-sub {
+  grid-area: sub;
+  font-size: 11.5px;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.command-empty {
+  margin: 18px 0;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+/* ---------- 专注钟 ---------- */
+.focus-timer {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 80;
+  display: none;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px 10px 10px;
+  border: 1px solid var(--accent-line);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
+
+.focus-timer.is-open {
+  display: flex;
+  animation: cb-rise 0.2s ease;
+}
+
+.focus-ring {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--accent);
+  border: 2px solid var(--accent-soft);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: cb-spin 12s linear infinite;
+}
+
+.focus-ring span {
+  animation: cb-spin 12s linear infinite reverse;
+}
+
+.focus-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 180px;
+}
+
+.focus-meta strong {
+  font-size: 12.5px;
+  font-weight: 560;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.focus-meta small {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.focus-stop {
+  padding: 4px 10px;
+  font-size: 11.5px;
+  color: var(--text-2);
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.focus-stop:hover {
+  color: var(--danger);
+  border-color: var(--danger-line);
+  background: var(--danger-soft);
+}
+
+/* ---------- 清单（通知拆条） ---------- */
+.checklist-box {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  background: var(--surface-2);
+}
+
+.item-list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.item-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 5px 6px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-2);
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+.item-row:hover {
+  background: var(--hover);
+}
+
+.item-row input {
+  margin: 3px 0 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.item-row.is-done span {
+  color: var(--text-3);
+  text-decoration: line-through;
+}
+
+.item-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.item-progress i {
+  flex: 1;
+  max-width: 120px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.item-progress b {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+
+.item-progress [data-item-count] {
+  margin-left: auto;
+  color: var(--text-3);
+}
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 1100px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+  .metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding: 16px;
+    border-radius: var(--r-lg);
+  }
+  .hero-title {
+    font-size: 20px;
+  }
+  .hero-sub {
+    margin-bottom: 14px;
+  }
+  .hero-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .hero-actions kbd {
+    display: none;
+  }
+  .hero-side {
+    grid-template-rows: auto auto;
+  }
+  .metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-bottom: 14px;
+  }
+  .metric {
+    padding: 11px 12px;
+  }
+  .metric-value {
+    font-size: 18px;
+  }
+  .top3-item {
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: 12px 14px;
+  }
+  .top3-side {
+    display: none;
+  }
+  .top3-focus {
+    height: 32px;
+    padding: 0 12px;
+  }
+  .heat-wrap {
+    padding: 12px 14px;
+  }
+  .item-row {
+    min-height: 36px;
+    align-items: center;
+    padding: 6px;
+    font-size: 14px;
+  }
+  .item-row input {
+    margin: 0;
+    width: 17px;
+    height: 17px;
+  }
+  .heat-legend .heat-cell {
+    width: 10px;
+    height: 10px;
+  }
+  .heat-cell {
+    width: 10px;
+    height: 10px;
+  }
+  .command-overlay {
+    padding: 8vh 12px 0;
+  }
+  .command-box {
+    max-height: 70vh;
+  }
+  .focus-timer {
+    right: 12px;
+    bottom: 76px;
+    left: 12px;
+    justify-content: center;
+  }
+  .focus-meta {
+    max-width: none;
+    flex: 1;
+  }
+  .weather-city-btn {
+    height: 32px;
+    max-width: 170px;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+  .weather-geo,
+  .quote-action {
+    width: 32px;
+    height: 32px;
+  }
+  .quote-text {
+    font-size: 14.5px;
+    min-height: 0;
+  }
+  .city-overlay {
+    pointer-events: auto;
+  }
+  .city-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: var(--overlay);
+    animation: cb-fade 0.16s ease;
+  }
+  .city-pop {
+    top: auto !important;
+    left: 0 !important;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-height: 78vh;
+    padding: 10px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+    border: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 16px 16px 0 0;
+  }
+  .city-pop-handle {
+    display: block;
+    width: 36px;
+    height: 4px;
+    margin: 0 auto 10px;
+    border-radius: 2px;
+    background: var(--border-strong);
+  }
+  .city-pop-head strong {
+    font-size: 15px;
+  }
+  .city-search {
+    height: 42px;
+  }
+  .city-search input {
+    font-size: 16px;
+  }
+  .city-loc-btn {
+    height: 38px;
+    font-size: 13px;
+  }
+  .city-pop-item {
+    padding: 9px 4px;
+    font-size: 13px;
+  }
+  .city-result-item {
+    min-height: 44px;
+    font-size: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero::after,
+  .focus-ring,
+  .focus-ring span,
+  .weather-card.is-loading .weather-emoji {
+    animation: none;
+  }
+  .heat-cell.is-hover {
+    transform: none;
+  }
+}

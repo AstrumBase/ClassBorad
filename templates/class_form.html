@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% set m_back = url_for('index') %}
+{% set m_title = "创建班级" %}
+{% set m_hide_tabbar = true %}
+{% block title %}创建班级{% endblock %}
+{% block content %}
+<header class="page-header page-header-form">
+  <div>
+    <nav class="breadcrumb" aria-label="面包屑">
+      <a href="{{ url_for('index') }}">概览</a>
+      <span class="breadcrumb-sep">/</span>
+      <span>创建班级</span>
+    </nav>
+    <h1 class="page-title">创建班级</h1>
+    <p class="page-sub">创建后你会成为管理员，系统生成 7 位邀请码，发给同学即可入班。</p>
+  </div>
+</header>
+
+<div class="form-layout">
+  <form method="post" class="form form-panel">
+    <label class="field">
+      <span class="field-label">班级名称</span>
+      <input type="text" name="name" value="{{ form.get('name', '') }}"
+             placeholder="例如：计算机 2601 班" maxlength="60" required autofocus>
+    </label>
+    <label class="field">
+      <span class="field-label">学期</span>
+      <input type="text" name="semester" value="{{ form.get('semester', '') }}"
+             placeholder="例如：2026 秋季学期" maxlength="30" required>
+    </label>
+    <div class="form-actions">
+      <a class="button button-ghost" href="{{ url_for('index') }}">取消</a>
+      <button class="button button-primary" type="submit">创建班级</button>
+    </div>
+  </form>
+
+  <aside class="help-panel">
+    <h2 class="help-title">创建后</h2>
+    <ul class="help-list">
+      <li>你自动成为该班管理员</li>
+      <li>可以发布通知、设置截止时间</li>
+      <li>可以查看每条通知的全班完成情况</li>
+    </ul>
+  </aside>
+</div>
+{% endblock %}

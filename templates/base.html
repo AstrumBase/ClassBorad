@@ -1,0 +1,441 @@
+{% macro icon(name) -%}
+<svg class="icon" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  {%- if name == 'home' %}<path d="M2.5 7 8 2.5 13.5 7v6a.5.5 0 0 1-.5.5h-3v-4H6v4H3a.5.5 0 0 1-.5-.5z"/>
+  {%- elif name == 'plus' %}<path d="M8 3v10M3 8h10"/>
+  {%- elif name == 'enter' %}<path d="M9.5 3H12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H9.5M6.5 5l3 3-3 3M9.5 8h-7"/>
+  {%- elif name == 'logout' %}<path d="M6.5 13H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h2.5M10 5l3 3-3 3M13 8H6.5"/>
+  {%- elif name == 'grid' %}<rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/>
+  {%- elif name == 'user' %}<circle cx="8" cy="5.5" r="2.75"/><path d="M2.75 13.5c.6-2.4 2.7-4 5.25-4s4.65 1.6 5.25 4"/>
+  {%- elif name == 'back' %}<path d="M10 3 5 8l5 5"/>
+  {%- elif name == 'report' %}<path d="M3.5 2.5h6.5l3 3v8a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5v-10a.5.5 0 0 1 .5-.5z"/><path d="M9.5 2.5v3h3"/><path d="M5.5 9h5M5.5 11.2h3.2"/>
+  {%- elif name == 'sun' %}<circle cx="8" cy="8" r="3.1"/><path d="M8 1.4v1.6M8 13v1.6M1.4 8h1.6M13 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1"/>
+  {%- elif name == 'moon' %}<path d="M13.2 9.6A5.6 5.6 0 0 1 6.4 2.8a5.6 5.6 0 1 0 6.8 6.8z"/>
+  {%- elif name == 'swatch' %}<circle cx="8" cy="8" r="5.6"/><path d="M8 2.4v11.2"/><path d="M8 2.4a5.6 5.6 0 0 1 0 11.2z" fill="currentColor" stroke="none"/>
+  {%- elif name == 'key' %}<circle cx="5.25" cy="8" r="2.6"/><path d="M7.85 8h5.65M11.4 8v2.2M13.5 8v1.6"/>
+  {%- elif name == 'search' %}<circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/>
+  {%- elif name == 'chevron' %}<path d="m4.5 6.2 3.5 3.6 3.5-3.6"/>
+  {%- elif name == 'sliders' %}<path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/><circle cx="5.5" cy="4.5" r="1.4" fill="currentColor"/><circle cx="10.5" cy="8" r="1.4" fill="currentColor"/><circle cx="6.5" cy="11.5" r="1.4" fill="currentColor"/>
+  {%- elif name == 'lock' %}<rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/>
+  {%- elif name == 'bell' %}<path d="M8 2.2a3.8 3.8 0 0 1 3.8 3.8v2.6l1.1 1.9H3.1l1.1-1.9V6A3.8 3.8 0 0 1 8 2.2z"/><path d="M6.6 12.6a1.5 1.5 0 0 0 2.8 0"/>
+  {%- endif %}
+</svg>
+{%- endmacro %}
+<!doctype html>
+{% set _prefs = user_prefs if user_prefs is defined else {'accent': 'cobalt', 'density': 'comfortable', 'live_alerts': True, 'widgets': []} %}
+<html lang="zh-CN" data-accent="{{ _prefs.accent }}" data-density="{{ _prefs.density }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#eef3fa" data-theme-color>
+  <script>
+    /* 首屏前确定主题，避免深浅切换时闪白 */
+    (function () {
+      try {
+        var saved = localStorage.getItem("cb.theme");
+        var mode = (saved === "light" || saved === "dark" || saved === "system") ? saved : "system";
+        var dark = mode === "dark" || (mode === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        var root = document.documentElement;
+        root.setAttribute("data-theme", dark ? "dark" : "light");
+        root.setAttribute("data-theme-mode", mode);
+      } catch (e) {
+        document.documentElement.setAttribute("data-theme", "light");
+        document.documentElement.setAttribute("data-theme-mode", "system");
+      }
+    })();
+  </script>
+  <title>{% block title %}班级看板{% endblock %} · ClassBoard</title>
+  {% set _assets = (asset_version if asset_version is defined else '20261204q') ~ '-q2' %}
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}?v={{ _assets }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='logo.png') }}?v={{ _assets }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v={{ _assets }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='home.css') }}?v={{ _assets }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='mobile.css') }}?v={{ _assets }}" media="(max-width: 768px)">
+  <link rel="stylesheet" href="{{ url_for('static', filename='theme.css') }}?v={{ _assets }}">
+  {% block head_extra %}{% endblock %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='liquid-glass.css') }}?v={{ _assets }}">
+</head>
+{#
+  子模板可在 extends 之后、block 之外设置以下变量，控制手机版顶栏：
+    m_back         返回按钮链接（不设则显示品牌）
+    m_title        顶栏标题
+    m_hide_tabbar  表单页隐藏底部导航
+#}
+<body class="{{ 'layout-app lg-spatial' if g.user else 'layout-auth lg-spatial' }}{{ ' m-no-tabbar' if m_hide_tabbar is defined and m_hide_tabbar }}"
+      data-live-alerts="{{ '1' if _prefs.live_alerts else '0' }}">
+{% if g.user %}
+  <script type="application/json" id="cb-user-prefs">{{ _prefs | tojson }}</script>
+  <a class="skip-link" href="#main-content">跳到主要内容</a>
+  {% set in_class = request.view_args and 'class_id' in request.view_args %}
+  {% set active_cid = request.view_args.get('class_id') if in_class else None %}
+  {% set active_class_obj = (nav_classes | selectattr('id', 'equalto', active_cid) | list | first) if active_cid and nav_classes else None %}
+
+  <div class="lg-shell">
+    {# ---------- 桌面端：顶部悬浮 iOS 27 液态玻璃导航岛 ---------- #}
+    <header class="lg-topbar-wrap" role="banner">
+      <div class="lg-topbar">
+        <a class="lg-brand" href="{{ url_for('index') }}">
+          <img class="brand-logo" src="{{ url_for('static', filename='logo.png') }}?v={{ _assets }}" alt="" width="28" height="28">
+          <span class="brand-name">ClassBoard</span>
+        </a>
+
+        <nav class="lg-nav-pills" aria-label="主导航">
+          <a class="lg-pill-link {{ 'is-active' if request.endpoint == 'index' }}" href="{{ url_for('index') }}">
+            {{ icon('home') }}<span>概览</span>
+            {% if nav_rejected_subs %}
+              <span class="side-reject-badge">驳回 {{ nav_rejected_subs|length }}</span>
+            {% elif nav_pending_review_total %}
+              <span class="side-pending-badge">待审 {{ nav_pending_review_total }}</span>
+            {% endif %}
+          </a>
+
+          <div class="lg-pop-anchor">
+            <button type="button"
+                    class="lg-pill-link lg-pill-btn {{ 'is-active' if in_class or request.endpoint in ('create_class', 'join_class') }}"
+                    data-pop-toggle="pop-classes"
+                    aria-expanded="false"
+                    aria-controls="pop-classes">
+              {{ icon('grid') }}
+              <span class="lg-pill-ellipsis">{{ active_class_obj['name'] if active_class_obj else '我的班级' }}</span>
+              {% if not active_class_obj and nav_classes %}<em class="lg-pill-num">{{ nav_classes|length }}</em>{% endif %}
+              {{ icon('chevron') }}
+            </button>
+
+            <div class="lg-popover" id="pop-classes" hidden>
+              <div class="lg-pop-head">
+                <strong>切换班级</strong>
+                <small>{{ nav_classes|length }} 个已加入</small>
+              </div>
+              {% if nav_classes %}
+                <ul class="lg-pop-list">
+                  {% for c in nav_classes %}
+                    {% set current = active_cid == c['id'] %}
+                    {% set rej_cnt = nav_rejected_by_class.get(c['id'], 0) %}
+                    {% set pending_cnt = nav_pending_by_class.get(c['id'], 0) %}
+                    <li>
+                      <a class="lg-pop-class {{ 'is-active' if current }}" href="{{ url_for('class_detail', class_id=c['id']) }}">
+                        <span class="lg-pop-mark">{{ c['name'][:1] }}</span>
+                        <span class="lg-pop-meta">
+                          <strong>{{ c['name'] }}</strong>
+                          <small>{{ "管理员" if c['role'] == 'admin' else "成员" }}</small>
+                        </span>
+                        {% if rej_cnt %}
+                          <span class="side-reject-badge">驳回 {{ rej_cnt }}</span>
+                        {% elif pending_cnt %}
+                          <span class="side-pending-badge">待审 {{ pending_cnt }}</span>
+                        {% elif c['open_todos'] %}
+                          <span class="side-count">{{ c['open_todos'] }}</span>
+                        {% endif %}
+                      </a>
+                    </li>
+                  {% endfor %}
+                </ul>
+              {% else %}
+                <p class="lg-pop-empty">还没有加入班级</p>
+              {% endif %}
+              <div class="lg-pop-foot">
+                <a class="button button-ghost button-sm" href="{{ url_for('join_class') }}">{{ icon('enter') }}加入班级</a>
+                <a class="button button-primary button-sm" href="{{ url_for('create_class') }}">{{ icon('plus') }}创建班级</a>
+              </div>
+            </div>
+          </div>
+
+          <a class="lg-pill-link {{ 'is-active' if request.endpoint == 'personal_todos_page' }}" href="{{ url_for('personal_todos_page') }}">
+            {{ icon('lock') }}<span>私密待办</span>
+            {% if nav_personal_open %}<em class="lg-pill-num">{{ nav_personal_open }}</em>{% endif %}
+          </a>
+
+          <a class="lg-pill-link {{ 'is-active' if request.endpoint == 'weekly_report_page' }}" href="{{ url_for('weekly_report_page') }}">
+            {{ icon('report') }}<span>学习周报</span>
+          </a>
+        </nav>
+
+        <div class="lg-topbar-ops">
+          <button type="button" class="lg-search-pill" data-command-open title="快速搜索通知、待办或班级（快捷键 / 或 Ctrl+K）">
+            {{ icon('search') }}
+            <span>搜索</span>
+            <kbd>/</kbd>
+          </button>
+
+          <button type="button" class="lg-icon-pill" data-theme-toggle data-mode="system" title="切换主题：浅色 / 深色 / 跟随系统" aria-label="切换主题">
+            <span class="theme-ico is-light">{{ icon('sun') }}</span>
+            <span class="theme-ico is-dark">{{ icon('moon') }}</span>
+            <span class="theme-ico is-system">{{ icon('swatch') }}</span>
+          </button>
+
+          <div class="lg-pop-anchor">
+            <button type="button" class="lg-user-pill" data-pop-toggle="pop-user" aria-expanded="false" aria-controls="pop-user" aria-label="我的账号">
+              <span class="avatar">{{ g.user["name"][:1] }}</span>
+              <span class="lg-user-name">{{ g.user["name"] }}</span>
+            </button>
+
+            <div class="lg-popover lg-popover-right" id="pop-user" hidden>
+              <div class="lg-pop-user-card">
+                <span class="avatar">{{ g.user["name"][:1] }}</span>
+                <div>
+                  <strong>{{ g.user["name"] }}</strong>
+                  <small>学号 {{ g.user["student_id"] }}</small>
+                </div>
+              </div>
+              <div class="lg-pop-menu">
+                <button type="button" class="lg-pop-row" data-theme-toggle data-mode="system">
+                  <span class="lg-pop-row-left">
+                    <span class="theme-ico is-light">{{ icon('sun') }}</span>
+                    <span class="theme-ico is-dark">{{ icon('moon') }}</span>
+                    <span class="theme-ico is-system">{{ icon('swatch') }}</span>
+                    <span>外观主题</span>
+                  </span>
+                  <em data-theme-label>跟随系统</em>
+                </button>
+                <button type="button" class="lg-pop-row" data-live-toggle>
+                  <span class="lg-pop-row-left">{{ icon('bell') }}<span>实时提醒</span></span>
+                  <em data-live-label>{{ "已开启" if _prefs.live_alerts else "已静音" }}</em>
+                </button>
+                {% if request.endpoint == 'index' %}
+                  <button type="button" class="lg-pop-row" data-wb-open>
+                    <span class="lg-pop-row-left">{{ icon('sliders') }}<span>定制工作台</span></span>
+                    <em>排版 / 配色</em>
+                  </button>
+                {% endif %}
+                <a class="lg-pop-row {{ 'is-active' if request.endpoint == 'change_password' }}" href="{{ url_for('change_password') }}">
+                  <span class="lg-pop-row-left">{{ icon('key') }}<span>修改密码</span></span>
+                  <em>→</em>
+                </a>
+                <form action="{{ url_for('logout') }}" method="post">
+                  <button class="lg-pop-row is-danger" type="submit">
+                    <span class="lg-pop-row-left">{{ icon('logout') }}<span>退出登录</span></span>
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    {# ---------- 手机版顶栏（单层轻量液态玻璃） ---------- #}
+    <header class="m-topbar m-only">
+      {% if m_back is defined and m_back %}
+        <a class="m-back" href="{{ m_back }}" aria-label="返回">{{ icon('back') }}</a>
+        <span class="m-title">{{ m_title if m_title is defined else self.title() }}</span>
+      {% else %}
+        <a class="m-brand" href="{{ url_for('index') }}">
+          <img class="brand-logo" src="{{ url_for('static', filename='logo.png') }}?v={{ _assets }}" alt="" width="28" height="28">
+          <span class="brand-name">ClassBoard</span>
+        </a>
+      {% endif %}
+      <button type="button" class="m-search-btn" data-command-open aria-label="快速搜索">
+        {{ icon('search') }}
+      </button>
+      <button type="button" class="m-avatar" data-sheet-open="sheet-me" aria-label="我的账号">{{ g.user["name"][:1] }}</button>
+    </header>
+
+    <main class="main lg-main" id="main-content" tabindex="-1">
+      <div class="main-inner lg-canvas">
+{% else %}
+  <div class="auth lg-auth">
+    <aside class="auth-aside" aria-hidden="true">
+      <div class="aside-inner">
+        <span class="aside-eyebrow">ClassBoard · 空间看板</span>
+        <h2 class="aside-title">班里的通知和待办，一眼全清</h2>
+        <p class="aside-text">告别群聊刷屏翻记录。AI 智能解析通知、定向推送名单、在线填表、一键催交与规范打包，全在这儿。</p>
+
+        <div class="aside-preview">
+          <div class="preview-row">
+            <span class="preview-dot is-danger"></span>
+            <span class="preview-title">课程设计选题提交</span>
+            <span class="preview-tag is-danger">已逾期</span>
+          </div>
+          <div class="preview-row">
+            <span class="preview-dot is-warn"></span>
+            <span class="preview-title">体测预约登记</span>
+            <span class="preview-tag is-warn">6 小时内</span>
+          </div>
+          <div class="preview-row">
+            <span class="preview-dot"></span>
+            <span class="preview-title">数据结构第三次作业</span>
+            <span class="preview-tag">3 天内</span>
+          </div>
+          <div class="preview-progress">
+            <span>全班进度</span>
+            <span class="preview-bar"><i style="width: 72%"></i></span>
+            <span class="preview-num">24 / 34</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <section class="auth-main">
+      <a class="brand auth-brand" href="{{ url_for('login') }}">
+        <img class="brand-logo is-auth" src="{{ url_for('static', filename='logo.png') }}?v={{ _assets }}" alt="" width="34" height="34">
+        <span class="brand-name">ClassBoard</span>
+      </a>
+      <div class="auth-center">
+{% endif %}
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="flash-stack">
+              {% for category, message in messages %}
+                <div class="flash flash-{{ category }}">{{ message }}</div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+
+        {% if g.user and nav_rejected_subs and request.endpoint != 'index' %}
+          {% set current_nid = request.view_args.get('notice_id') if (request.endpoint == 'class_admin.submit_notice' and request.view_args) else None %}
+          {% set bar_items = nav_rejected_subs | rejectattr('notice_id', 'equalto', current_nid) | list %}
+          {% if bar_items %}
+            {% set first_rej = bar_items[0] %}
+            <div class="global-reject-bar" role="alert">
+              <div class="global-reject-main">
+                <span class="reject-pulse-dot" aria-hidden="true"></span>
+                <div class="global-reject-text">
+                  <strong>
+                    有 {{ bar_items|length }} 项提交已被班委驳回，请尽快修改重交
+                  </strong>
+                  <span>
+                    《{{ first_rej.title }}》（{{ first_rej.class_name }}）· 原因：{{ first_rej.review_note or "请按要求修改后重新提交" }}{% if bar_items|length > 1 %} 等 {{ bar_items|length }} 项{% endif %}
+                  </span>
+                </div>
+              </div>
+              <a class="global-reject-btn"
+                 href="{{ url_for('class_admin.submit_notice', class_id=first_rej.class_id, notice_id=first_rej.notice_id) }}">
+                立即修改重交 →
+              </a>
+            </div>
+          {% endif %}
+        {% endif %}
+
+        {% block content %}{% endblock %}
+
+{% if g.user %}
+        <footer class="lg-foot">© 2026 · AstrumBase所属</footer>
+      </div>
+    </main>
+
+    {# ---------- 手机版底部悬浮液态玻璃药丸 Dock（5 栏一级导航） ---------- #}
+    <nav class="m-tabbar m-only" aria-label="主导航">
+      <a class="m-tab {{ 'is-active' if request.endpoint == 'index' }}" href="{{ url_for('index') }}">
+        {{ icon('home') }}<span>概览</span>
+        {% if nav_rejected_subs %}<i class="m-tab-badge">{{ nav_rejected_subs|length }}</i>{% elif nav_pending_review_total %}<i class="m-tab-badge is-pending">{{ nav_pending_review_total }}</i>{% endif %}
+      </a>
+      <button type="button" class="m-tab {{ 'is-active' if in_class or request.endpoint in ('create_class', 'join_class') }}" data-sheet-open="sheet-classes">
+        {{ icon('grid') }}<span>班级</span>
+        {% if nav_rejected_subs %}<i class="m-tab-dot" aria-hidden="true"></i>{% elif nav_pending_review_total %}<i class="m-tab-dot is-pending" aria-hidden="true"></i>{% endif %}
+      </button>
+      <a class="m-tab {{ 'is-active' if request.endpoint == 'personal_todos_page' }}" href="{{ url_for('personal_todos_page') }}">
+        {{ icon('lock') }}<span>待办</span>
+      </a>
+      <a class="m-tab {{ 'is-active' if request.endpoint == 'weekly_report_page' }}" href="{{ url_for('weekly_report_page') }}">{{ icon('report') }}<span>周报</span></a>
+      <button type="button" class="m-tab {{ 'is-active' if request.endpoint == 'change_password' }}" data-sheet-open="sheet-me">{{ icon('user') }}<span>我的</span></button>
+    </nav>
+
+    {# ---------- 手机版底部弹层：班级 ---------- #}
+    <div class="m-sheet m-only" id="sheet-classes" hidden>
+      <div class="m-sheet-backdrop" data-sheet-close></div>
+      <div class="m-sheet-panel" tabindex="-1" role="dialog" aria-modal="true" aria-label="我的班级">
+        <div class="m-sheet-handle"></div>
+        <div class="m-sheet-head">
+          <h2>我的班级</h2>
+          <button type="button" class="m-sheet-close" data-sheet-close>完成</button>
+        </div>
+        {% if nav_classes %}
+          <ul class="m-sheet-list">
+            {% for c in nav_classes %}
+              {% set current = active_cid == c['id'] %}
+              {% set rej_cnt = nav_rejected_by_class.get(c['id'], 0) %}
+              {% set pending_cnt = nav_pending_by_class.get(c['id'], 0) %}
+              <li>
+                <a class="m-sheet-item {{ 'is-active' if current }}" href="{{ url_for('class_detail', class_id=c['id']) }}">
+                  <span class="class-avatar">{{ c['name'][:1] }}</span>
+                  <span class="m-sheet-item-body">
+                    <strong>{{ c['name'] }}</strong>
+                    <small>{{ "管理员" if c['role'] == 'admin' else "成员" }}</small>
+                  </span>
+                  {% if rej_cnt %}
+                    <span class="side-reject-badge">驳回 {{ rej_cnt }}</span>
+                  {% elif pending_cnt %}
+                    <span class="side-pending-badge">待审 {{ pending_cnt }}</span>
+                  {% elif c['open_todos'] %}
+                    <span class="count-tag">{{ c['open_todos'] }} 待办</span>
+                  {% endif %}
+                </a>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="m-sheet-empty">还没有加入班级。</p>
+        {% endif %}
+        <div class="m-sheet-actions">
+          <a class="button button-ghost" href="{{ url_for('join_class') }}">加入班级</a>
+          <a class="button button-primary" href="{{ url_for('create_class') }}">创建班级</a>
+        </div>
+      </div>
+    </div>
+
+    {# ---------- 手机版底部弹层：账号 ---------- #}
+    <div class="m-sheet m-only" id="sheet-me" hidden>
+      <div class="m-sheet-backdrop" data-sheet-close></div>
+      <div class="m-sheet-panel" tabindex="-1" role="dialog" aria-modal="true" aria-label="我的账号">
+        <div class="m-sheet-handle"></div>
+        <div class="m-me">
+          <span class="avatar">{{ g.user["name"][:1] }}</span>
+          <span class="m-me-meta">
+            <strong>{{ g.user["name"] }}</strong>
+            <small>学号 {{ g.user["student_id"] }}</small>
+          </span>
+        </div>
+        <button type="button" class="m-theme" data-theme-toggle data-mode="system">
+          <span class="m-theme-left">
+            <span class="theme-ico is-light">{{ icon('sun') }}</span>
+            <span class="theme-ico is-dark">{{ icon('moon') }}</span>
+            <span class="theme-ico is-system">{{ icon('swatch') }}</span>
+            <span>外观主题</span>
+          </span>
+          <b data-theme-label>跟随系统</b>
+        </button>
+        <button type="button" class="m-theme" data-live-toggle>
+          <span class="m-theme-left">
+            {{ icon('bell') }}
+            <span>轻量实时提醒</span>
+          </span>
+          <b data-live-label>{{ "已开启" if _prefs.live_alerts else "已静音" }}</b>
+        </button>
+        {% if request.endpoint == 'index' %}
+          <button type="button" class="m-theme" data-wb-open data-sheet-close>
+            <span class="m-theme-left">
+              {{ icon('sliders') }}
+              <span>定制工作台与配色</span>
+            </span>
+            <b>→</b>
+          </button>
+        {% endif %}
+        <a class="m-theme m-account-link" href="{{ url_for('change_password') }}">
+          <span class="m-theme-left">
+            {{ icon('key') }}
+            <span>修改密码</span>
+          </span>
+          <b>→</b>
+        </a>
+        <form action="{{ url_for('logout') }}" method="post">
+          <button class="button button-block m-logout" type="submit">{{ icon('logout') }}退出登录</button>
+        </form>
+        <p class="m-copyright">© 2026 · AstrumBase所属</p>
+      </div>
+    </div>
+  </div>
+{% else %}
+      </div>
+      <footer class="auth-foot">© 2026 · AstrumBase所属</footer>
+    </section>
+  </div>
+{% endif %}
+
+  <script src="{{ url_for('static', filename='app.js') }}?v={{ _assets }}"></script>
+  <script src="{{ url_for('static', filename='mobile.js') }}?v={{ _assets }}"></script>
+  <script src="{{ url_for('static', filename='theme.js') }}?v={{ _assets }}"></script>
+  <script src="{{ url_for('static', filename='liquid-ui.js') }}?v={{ _assets }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

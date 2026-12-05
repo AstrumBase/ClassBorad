@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% set m_back = url_for('index') %}
+{% set m_title = "加入班级" %}
+{% set m_hide_tabbar = true %}
+{% block title %}加入班级{% endblock %}
+{% block content %}
+<header class="page-header page-header-form">
+  <div>
+    <nav class="breadcrumb" aria-label="面包屑">
+      <a href="{{ url_for('index') }}">概览</a>
+      <span class="breadcrumb-sep">/</span>
+      <span>加入班级</span>
+    </nav>
+    <h1 class="page-title">加入班级</h1>
+    <p class="page-sub">输入班委发给你的邀请码，并核对姓名和学号。</p>
+  </div>
+</header>
+
+<div class="form-layout">
+  <form method="post" class="form form-panel">
+    <label class="field">
+      <span class="field-label">邀请码</span>
+      <input class="code-input" type="text" name="invite_code"
+             value="{{ form.get('invite_code', '') }}" placeholder="7 位字母或数字"
+             maxlength="8" required autofocus autocomplete="off">
+    </label>
+    <div class="field-row">
+      <label class="field">
+        <span class="field-label">姓名</span>
+        <input type="text" name="name" value="{{ form.get('name', g.user['name']) }}"
+               maxlength="30" required>
+      </label>
+      <label class="field">
+        <span class="field-label">学号</span>
+        <input type="text" name="student_id"
+               value="{{ form.get('student_id', g.user['student_id']) }}"
+               maxlength="20" required>
+        <small class="field-hint">需与当前登录账号一致</small>
+      </label>
+    </div>
+    <div class="form-actions">
+      <a class="button button-ghost" href="{{ url_for('index') }}">取消</a>
+      <button class="button button-primary" type="submit">加入班级</button>
+    </div>
+  </form>
+
+  <aside class="help-panel">
+    <h2 class="help-title">加入后</h2>
+    <ul class="help-list">
+      <li>能看到班级的全部通知</li>
+      <li>已有的带截止时间通知会自动补成你的待办</li>
+      <li>修改姓名会同步到你的账号</li>
+    </ul>
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,681 @@
+{% extends "base.html" %}
+{% set m_back = url_for('class_detail', class_id=klass['id']) %}
+{% set m_title = "收集与审核" %}
+{% block title %}收集与审核 · {{ notice["title"] }}{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <nav class="breadcrumb" aria-label="面包屑">
+      <a href="{{ url_for('index') }}">概览</a>
+      <span class="breadcrumb-sep">/</span>
+      <a href="{{ url_for('class_detail', class_id=klass['id']) }}">{{ klass["name"] }}</a>
+      <span class="breadcrumb-sep">/</span>
+      <span>收集与审核</span>
+    </nav>
+    <h1 class="page-title">{{ notice["title"] }}</h1>
+    <div class="class-meta">
+      <span class="tag-pill tag-{{ notice_tag }}">{{ notice_tag_label }}</span>
+      {% if is_targeted %}<span class="sub-tag is-target">定向名单 · {{ summary.total }} 人</span>{% endif %}
+      {% if deadline_display %}<span>截止 {{ deadline_display }}</span>{% endif %}
+      <span>允许：{{ allowed_labels|join(' / ') }}</span>
+      {% if notice["submission_hint"] %}<span>要求：{{ notice["submission_hint"] }}</span>{% endif %}
+    </div>
+  </div>
+  <div class="header-actions">
+    <a class="button button-ghost" href="{{ url_for('class_detail', class_id=klass['id']) }}">返回通知</a>
+    {% set chase_cnt = summary.missing + summary.rejected %}
+    <button type="button" class="button button-ghost" id="toggleRemindBtn" aria-expanded="false" aria-controls="remindPanel">
+      催交文案{% if chase_cnt %}（{{ chase_cnt }}）{% endif %}
+    </button>
+    <button type="button" class="button button-ghost" id="toggleExportBtn" aria-expanded="false" aria-controls="exportPanel">
+      导出设置
+    </button>
+    {% if form_fields %}
+      <a class="button button-ghost"
+         href="{{ url_for('class_admin.export_form_csv', class_id=klass['id'], notice_id=notice['id']) }}">
+        导出表格 (.csv)
+      </a>
+    {% endif %}
+    <a class="button button-primary"
+       href="{{ url_for('class_admin.export_submissions_zip', class_id=klass['id'], notice_id=notice['id']) }}">
+      打包下载 (.zip)
+    </a>
+  </div>
+</header>
+
+<section class="metrics collect-metrics">
+  <div class="metric">
+    <span class="metric-label">{{ "已提交 / 定向名单" if is_targeted else "已提交 / 全班" }}</span>
+    <strong class="metric-value">{{ summary.submitted }}<em> / {{ summary.total }}</em></strong>
+  </div>
+  <div class="metric">
+    <span class="metric-label">审核通过</span>
+    <strong class="metric-value text-success">{{ summary.approved }}</strong>
+  </div>
+  <div class="metric {{ 'is-alert' if summary.pending }}">
+    <span class="metric-label">待审核</span>
+    <strong class="metric-value">{{ summary.pending }}</strong>
+  </div>
+  <div class="metric {{ 'is-danger' if summary.rejected }}">
+    <span class="metric-label">已打回</span>
+    <strong class="metric-value">{{ summary.rejected }}</strong>
+  </div>
+  <div class="metric">
+    <span class="metric-label">未提交</span>
+    <strong class="metric-value">{{ summary.missing }}</strong>
+  </div>
+  <div class="metric">
+    <span class="metric-label">产物附件</span>
+    <strong class="metric-value">{{ summary.total_files }}<em>个</em></strong>
+  </div>
+</section>
+
+<section class="panel remind-panel" id="remindPanel" hidden>
+  <div class="remind-head">
+    <div>
+      <strong>群内催交文案</strong>
+      <small>
+        {% if summary.missing or summary.rejected %}
+          自动汇总未提交 {{ summary.missing }} 人{% if summary.rejected %}、待重交 {{ summary.rejected }} 人{% endif %}，可直接编辑后粘贴到 QQ / 微信群
+        {% else %}
+          全班均已提交且无打回记录，可直接复制收齐确认文案
+        {% endif %}
+      </small>
+    </div>
+    {% if summary.missing or summary.rejected %}
+      <div class="segmented remind-styles" role="group" aria-label="催交语气">
+        <button type="button" class="filter-chip active" data-remind-style="gentle">温和提醒</button>
+        <button type="button" class="filter-chip" data-remind-style="urgent">临期加急</button>
+        <button type="button" class="filter-chip" data-remind-style="compact">简洁名单</button>
+      </div>
+    {% endif %}
+  </div>
+
+  {% if summary.missing or summary.rejected %}
+    <div class="remind-options">
+      <label class="remind-opt">
+        <input type="checkbox" id="remindOptNames" checked>
+        <span>附带未交 / 重交名单</span>
+      </label>
+      <label class="remind-opt" id="remindOptAtWrap">
+        <input type="checkbox" id="remindOptAt">
+        <span>使用 @姓名 格式</span>
+      </label>
+      <label class="remind-opt">
+        <input type="checkbox" id="remindOptLink" checked>
+        <span>附带提交链接</span>
+      </label>
+    </div>
+  {% endif %}
+
+  <textarea id="remindTextarea" class="remind-textarea" rows="6" aria-label="群内催交文案内容">{{ reminder_initial }}</textarea>
+
+  <div class="remind-foot">
+    <span class="remind-hint" id="remindHint">可直接修改上方内容，复制时以当前文本为准</span>
+    <div class="remind-actions">
+      <button type="button" class="button button-ghost button-sm" id="resetRemindBtn">恢复模板</button>
+      <button type="button" class="button button-primary button-sm" id="copyRemindBtn">一键复制文案</button>
+    </div>
+  </div>
+</section>
+
+<section class="panel export-panel" id="exportPanel" hidden>
+  <div class="remind-head">
+    <div>
+      <strong>自定义打包与命名规则（软编码）</strong>
+      <small>按学院 / 比赛通知的实际格式自动重命名文件与压缩包，下载完即可直接上交，无需手动改名重压</small>
+    </div>
+  </div>
+
+  <form method="get" action="{{ url_for('class_admin.export_submissions_zip', class_id=klass['id'], notice_id=notice['id']) }}" class="export-form" id="exportRuleForm">
+    <div class="export-fields-grid">
+      <label class="field">
+        <span class="field-label">单份文件命名格式 <em>自动保留原后缀</em></span>
+        <input type="text" name="file_tpl" id="expFileTpl" value="{{ export_cfg.file_tpl }}"
+               placeholder="留空保留原文件名；例：2026150{姓名} 或 {班级}-{姓名}-{说明}" maxlength="120">
+        <div class="preset-chips">
+          <button type="button" class="preset-chip is-var" data-insert-target="expFileTpl" data-insert-val="{班级}">+班级</button>
+          <button type="button" class="preset-chip is-var" data-insert-target="expFileTpl" data-insert-val="{学号}">+学号</button>
+          <button type="button" class="preset-chip is-var" data-insert-target="expFileTpl" data-insert-val="{姓名}">+姓名</button>
+          <button type="button" class="preset-chip is-var" data-insert-target="expFileTpl" data-insert-val="{说明}">+说明/作品名</button>
+          <button type="button" class="preset-chip is-var" data-insert-target="expFileTpl" data-insert-val="{任务}">+任务</button>
+          <button type="button" class="preset-chip is-var" data-insert-target="expFileTpl" data-insert-val="{原文件名}">+原名</button>
+        </div>
+        <div class="preset-chips">
+          {% for tpl, label in export_file_presets %}
+            <button type="button" class="preset-chip" data-set-target="expFileTpl" data-set-val="{{ tpl }}">{{ label }}</button>
+          {% endfor %}
+        </div>
+      </label>
+
+      <label class="field">
+        <span class="field-label">压缩包命名格式 <em>自动补 .zip</em></span>
+        <input type="text" name="zip_tpl" id="expZipTpl" value="{{ export_cfg.zip_tpl }}"
+               placeholder="留空默认 {班级}_{任务}_产物汇总；例：{班级}+{人数}人" maxlength="120">
+        <div class="preset-chips">
+          <button type="button" class="preset-chip is-var" data-insert-target="expZipTpl" data-insert-val="{班级}">+班级</button>
+          <button type="button" class="preset-chip is-var" data-insert-target="expZipTpl" data-insert-val="{人数}人">+人数</button>
+          <button type="button" class="preset-chip is-var" data-insert-target="expZipTpl" data-insert-val="{任务}">+任务</button>
+          <button type="button" class="preset-chip is-var" data-insert-target="expZipTpl" data-insert-val="{日期}">+日期</button>
+        </div>
+        <div class="preset-chips">
+          {% for tpl, label in export_zip_presets %}
+            <button type="button" class="preset-chip" data-set-target="expZipTpl" data-set-val="{{ tpl }}">{{ label }}</button>
+          {% endfor %}
+        </div>
+      </label>
+    </div>
+
+    <div class="export-controls-row">
+      <label class="field">
+        <span class="field-label">压缩包目录结构</span>
+        <select name="layout" id="expLayout" class="tag-select">
+          <option value="flat" {{ 'selected' if export_cfg.layout == 'flat' }}>直接平铺根目录（方便原样上交）</option>
+          <option value="folder" {{ 'selected' if export_cfg.layout == 'folder' }}>按同学分文件夹</option>
+        </select>
+      </label>
+      <label class="field">
+        <span class="field-label">纳入打包的范围</span>
+        <select name="scope" id="expScope" class="tag-select">
+          <option value="all">全部已提交（{{ summary.submitted }} 人）</option>
+          <option value="approved">仅审核通过（{{ summary.approved }} 人）</option>
+        </select>
+      </label>
+      <div class="export-checks">
+        <input type="hidden" name="include_meta" id="expIncludeMetaVal" value="{{ '1' if export_cfg.include_meta else '0' }}">
+        <label class="remind-opt">
+          <input type="checkbox" id="expIncludeMeta" {{ 'checked' if export_cfg.include_meta }}>
+          <span>附带汇总表.csv 与文字汇总</span>
+        </label>
+        <label class="remind-opt">
+          <input type="checkbox" name="save" value="1" checked>
+          <span>保存为本任务默认导出规则</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="export-preview-box">
+      <div class="export-preview-line">
+        <span>压缩包名预览：</span>
+        <code id="expZipPreview"></code>
+      </div>
+      <div class="export-preview-line">
+        <span>包内文件示例：</span>
+        <code id="expFilePreview"></code>
+      </div>
+    </div>
+
+    <div class="remind-foot">
+      <span class="remind-hint">提示：想在文件名里加固定前缀（如 <code>2026150{姓名}</code>）直接手打在输入框即可</span>
+      <div class="remind-actions">
+        <button type="submit" class="button button-primary button-sm">按此规则打包下载 (.zip)</button>
+      </div>
+    </div>
+  </form>
+</section>
+
+<div class="collect-toolbar">
+  <div class="segmented collect-segmented" role="group" aria-label="筛选提交与审核状态">
+    <a class="filter-chip {{ 'active' if state_filter == 'all' }}"
+       href="{{ url_for('class_admin.notice_submissions', class_id=klass['id'], notice_id=notice['id'], state='all') }}">
+      全部 {{ summary.total }}
+    </a>
+    <a class="filter-chip {{ 'active' if state_filter == 'pending' }}"
+       href="{{ url_for('class_admin.notice_submissions', class_id=klass['id'], notice_id=notice['id'], state='pending') }}">
+      待审核 {{ summary.pending }}
+    </a>
+    <a class="filter-chip {{ 'active' if state_filter == 'approved' }}"
+       href="{{ url_for('class_admin.notice_submissions', class_id=klass['id'], notice_id=notice['id'], state='approved') }}">
+      已通过 {{ summary.approved }}
+    </a>
+    <a class="filter-chip {{ 'active' if state_filter == 'rejected' }}"
+       href="{{ url_for('class_admin.notice_submissions', class_id=klass['id'], notice_id=notice['id'], state='rejected') }}">
+      已打回 {{ summary.rejected }}
+    </a>
+    <a class="filter-chip {{ 'active' if state_filter == 'missing' }}"
+       href="{{ url_for('class_admin.notice_submissions', class_id=klass['id'], notice_id=notice['id'], state='missing') }}">
+      未提交 {{ summary.missing }}
+    </a>
+  </div>
+  <div class="collect-toolbar-right">
+    <span class="collect-tip">文字 {{ summary.kinds.text }} · 照片 {{ summary.kinds.image }} · 视频 {{ summary.kinds.video }} · 文档 {{ summary.kinds.doc }}</span>
+    {% if summary.pending %}
+      <form method="post"
+            action="{{ url_for('class_admin.approve_all_pending_submissions', class_id=klass['id'], notice_id=notice['id']) }}"
+            onsubmit="return confirm('确定将当前 {{ summary.pending }} 份「待审核」提交全部标为通过吗？已打回的记录不受影响。');">
+        <input type="hidden" name="state" value="{{ state_filter }}">
+        <button type="submit" class="button button-primary button-sm">一键通过待审（{{ summary.pending }}）</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+
+{% if form_fields %}
+  <section class="panel form-table-panel">
+    <header class="panel-head">
+      <h2>在线填表汇总表</h2>
+      <span class="panel-meta">
+        已填 {{ summary.submitted }} / {{ summary.total }} 人 ·
+        <a href="{{ url_for('class_admin.export_form_csv', class_id=klass['id'], notice_id=notice['id'], scope='submitted') }}">仅导出已填 (.csv)</a>
+      </span>
+    </header>
+    <div class="form-table-wrap">
+      <table class="form-summary-table">
+        <thead>
+          <tr>
+            <th>学号</th>
+            <th>姓名</th>
+            <th>状态</th>
+            {% for fname in form_fields %}
+              <th>{{ fname }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for e in entries %}
+            <tr class="{{ 'is-missing-row' if not e.submitted }}">
+              <td class="mono-cell">{{ e.student_id }}</td>
+              <td><strong>{{ e.name }}</strong></td>
+              <td>
+                {% if e.submitted %}
+                  <span class="sub-tag review-{{ e.review_status }}">{{ e.review_label }}</span>
+                {% else %}
+                  <span class="due-tag due-overdue">未填</span>
+                {% endif %}
+              </td>
+              {% for fname in form_fields %}
+                <td>{{ e.form_answers.get(fname, '') or '—' }}</td>
+              {% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endif %}
+
+{% if entries %}
+  <div class="collect-list">
+    {% for e in entries %}
+      <article class="panel collect-card {{ 'is-missing' if not e.submitted }} {{ 'is-rejected' if e.review_status == 'rejected' }}">
+        <header class="collect-card-head">
+          <div class="collect-user">
+            <span class="avatar">{{ e.name[:1] }}</span>
+            <div>
+              <strong>{{ e.name }}</strong>
+              <span class="member-sid">{{ e.student_id }}</span>
+            </div>
+          </div>
+          <div class="collect-status">
+            {% if e.submitted %}
+              <span class="sub-tag review-{{ e.review_status }}">{{ e.review_label }}</span>
+              <time>{{ e.updated_at[:16] }}</time>
+            {% else %}
+              <span class="due-tag due-overdue">未提交</span>
+            {% endif %}
+          </div>
+        </header>
+
+        {% if e.submitted %}
+          <div class="collect-card-body">
+            {% if form_fields and e.has_form_answers %}
+              <dl class="collect-form-dl">
+                {% for fname in form_fields %}
+                  {% if e.form_answers.get(fname) %}
+                    <div class="collect-form-kv">
+                      <dt>{{ fname }}</dt>
+                      <dd>{{ e.form_answers.get(fname) }}</dd>
+                    </div>
+                  {% endif %}
+                {% endfor %}
+              </dl>
+            {% endif %}
+            {% if e.has_text %}
+              <div class="collect-text">{{ e.content_text }}</div>
+            {% endif %}
+
+            {% if e.images %}
+              <div class="collect-images">
+                {% for img in e.images %}
+                  <a class="collect-img-card" href="{{ url_for('class_admin.serve_submission_file', file_id=img.id) }}" target="_blank" rel="noopener" title="{{ img.orig_name }}">
+                    <img src="{{ url_for('class_admin.serve_submission_file', file_id=img.id) }}" alt="{{ img.orig_name }}" loading="lazy">
+                    <span>{{ img.orig_name }}</span>
+                  </a>
+                {% endfor %}
+              </div>
+            {% endif %}
+
+            {% if e.videos %}
+              <div class="collect-videos">
+                {% for vid in e.videos %}
+                  <div class="collect-video-card">
+                    <video src="{{ url_for('class_admin.serve_submission_file', file_id=vid.id) }}" controls preload="metadata"></video>
+                    <div class="collect-video-meta">
+                      <span>{{ vid.orig_name }}（{{ vid.size_display }}）</span>
+                      <a href="{{ url_for('class_admin.serve_submission_file', file_id=vid.id, download=1) }}">下载</a>
+                    </div>
+                  </div>
+                {% endfor %}
+              </div>
+            {% endif %}
+
+            {% if e.docs %}
+              <ul class="collect-docs">
+                {% for doc in e.docs %}
+                  <li>
+                    <span class="doc-badge">文档</span>
+                    <a href="{{ url_for('class_admin.serve_submission_file', file_id=doc.id, download=1) }}">{{ doc.orig_name }}</a>
+                    <small>{{ doc.size_display }}</small>
+                  </li>
+                {% endfor %}
+              </ul>
+            {% endif %}
+
+            {# 班委审核栏 #}
+            <div class="review-bar">
+              {% if e.review_note %}
+                <p class="review-note-line is-{{ e.review_status }}">
+                  <strong>审核备注{% if e.reviewer_name %}（{{ e.reviewer_name }}）{% endif %}：</strong>{{ e.review_note }}
+                </p>
+              {% endif %}
+              <form method="post"
+                    action="{{ url_for('class_admin.review_submission', class_id=klass['id'], notice_id=notice['id'], user_id=e.user_id) }}"
+                    class="review-form">
+                <input type="hidden" name="state" value="{{ state_filter }}">
+                <input type="text" name="review_note" value="{{ e.review_note or '' }}"
+                       placeholder="可选：填写通过评语或打回原因（如：截图不清晰 / 缺少PDF）" maxlength="300">
+                <div class="review-btns">
+                  <button type="submit" name="action" value="approved"
+                          class="button button-sm {{ 'button-primary' if e.review_status != 'approved' else 'button-ghost' }}">
+                    {{ "已通过" if e.review_status == "approved" else "审核通过" }}
+                  </button>
+                  <button type="submit" name="action" value="rejected" class="button button-sm button-danger">
+                    打回重交
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        {% endif %}
+      </article>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="empty empty-large">
+    <p class="empty-title">当前筛选下没有记录</p>
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var payload = {{ reminder_payload|tojson }};
+  var toggleBtn = document.getElementById("toggleRemindBtn");
+  var panel = document.getElementById("remindPanel");
+  var textarea = document.getElementById("remindTextarea");
+  var copyBtn = document.getElementById("copyRemindBtn");
+  var resetBtn = document.getElementById("resetRemindBtn");
+  var optNames = document.getElementById("remindOptNames");
+  var optAt = document.getElementById("remindOptAt");
+  var optAtWrap = document.getElementById("remindOptAtWrap");
+  var optLink = document.getElementById("remindOptLink");
+  var styleBtns = document.querySelectorAll("[data-remind-style]");
+  if (!toggleBtn || !panel || !textarea) return;
+
+  var currentStyle = "gentle";
+
+  function formatNames(names, useAt) {
+    if (!names || !names.length) return "";
+    if (useAt) {
+      return names.map(function (n) { return "@" + n; }).join(" ");
+    }
+    return names.join("、");
+  }
+
+  function buildText() {
+    var missing = payload.missing_names || [];
+    var rejected = (payload.rejected_items || []).map(function (x) { return x.name; });
+    if (!missing.length && !rejected.length) {
+      return "【已收齐】《" + payload.title + "》全班 " + payload.total + " 人已全部提交完成，辛苦大家配合！";
+    }
+    var useNames = optNames ? optNames.checked : true;
+    var useAt = optAt ? (optAt.checked && useNames) : false;
+    var useLink = optLink ? optLink.checked : true;
+    var lines = [];
+    var dueLine = payload.deadline_display
+      ? ("截止时间：" + payload.deadline_display + (payload.due_hint ? "（" + payload.due_hint + "）" : ""))
+      : "";
+
+    if (currentStyle === "urgent") {
+      lines.push("【临期催交】《" + payload.title + "》");
+      if (dueLine) lines.push(dueLine);
+      lines.push("当前进度：" + payload.submitted + " / " + payload.total + " 人已提交，请以下同学尽快处理：");
+    } else if (currentStyle === "compact") {
+      var head = "《" + payload.title + "》进度 " + payload.submitted + "/" + payload.total;
+      if (payload.deadline_display) head += "，截止 " + payload.deadline_display;
+      lines.push(head);
+    } else {
+      lines.push("【提交提醒】《" + payload.title + "》");
+      if (dueLine) lines.push(dueLine);
+      var parts = ["目前 " + payload.submitted + " / " + payload.total + " 人已交"];
+      if (missing.length) parts.push("还有 " + missing.length + " 位同学未提交");
+      if (rejected.length) parts.push(rejected.length + " 位同学需修改重交");
+      lines.push(parts.join("，") + "。");
+    }
+
+    if (useNames) {
+      if (missing.length) lines.push("未提交：" + formatNames(missing, useAt));
+      if (rejected.length) lines.push("待修改重交：" + formatNames(rejected, useAt));
+    }
+
+    if (payload.submission_hint && currentStyle !== "compact") {
+      lines.push("提交要求：" + payload.submission_hint);
+    }
+
+    if (currentStyle === "urgent") {
+      lines.push("麻烦看到消息后尽快提交，避免逾期，谢谢配合！");
+    } else if (currentStyle !== "compact") {
+      lines.push("辛苦还没交或需修改的同学抽空处理一下，谢谢大家～");
+    }
+
+    if (useLink && payload.submit_url) {
+      lines.push("提交入口：" + payload.submit_url);
+    }
+    return lines.join("\n");
+  }
+
+  function refresh() {
+    if (optNames && optAt && optAtWrap) {
+      optAt.disabled = !optNames.checked;
+      optAtWrap.classList.toggle("is-disabled", !optNames.checked);
+    }
+    textarea.value = buildText();
+  }
+
+  function setOpen(open) {
+    panel.hidden = !open;
+    toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    toggleBtn.classList.toggle("is-active", open);
+    if (open) {
+      panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }
+
+  toggleBtn.addEventListener("click", function () {
+    setOpen(panel.hidden);
+  });
+
+  Array.prototype.forEach.call(styleBtns, function (btn) {
+    btn.addEventListener("click", function () {
+      currentStyle = btn.getAttribute("data-remind-style") || "gentle";
+      Array.prototype.forEach.call(styleBtns, function (b) {
+        b.classList.toggle("active", b === btn);
+      });
+      refresh();
+    });
+  });
+
+  [optNames, optAt, optLink].forEach(function (el) {
+    if (el) el.addEventListener("change", refresh);
+  });
+
+  if (resetBtn) {
+    resetBtn.addEventListener("click", refresh);
+  }
+
+  if (copyBtn) {
+    var defaultLabel = copyBtn.textContent;
+    function markCopied() {
+      copyBtn.textContent = "已复制，可去群里粘贴";
+      clearTimeout(copyBtn._t);
+      copyBtn._t = setTimeout(function () {
+        copyBtn.textContent = defaultLabel;
+      }, 1800);
+    }
+    copyBtn.addEventListener("click", function () {
+      var text = textarea.value;
+      if (!text) return;
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(markCopied, fallbackCopy);
+      } else {
+        fallbackCopy();
+      }
+      function fallbackCopy() {
+        textarea.focus();
+        textarea.select();
+        try {
+          if (document.execCommand("copy")) {
+            markCopied();
+            return;
+          }
+        } catch (err) {}
+        window.prompt("请手动复制催交文案：", text);
+      }
+    });
+  }
+
+  if (window.location.search.indexOf("remind=1") !== -1 || window.location.hash === "#remind") {
+    setOpen(true);
+  }
+
+  // ---------- 软编码导出设置与实时预览 ----------
+  var expSample = {{ export_sample|tojson }};
+  var toggleExpBtn = document.getElementById("toggleExportBtn");
+  var expPanel = document.getElementById("exportPanel");
+  var expFileInput = document.getElementById("expFileTpl");
+  var expZipInput = document.getElementById("expZipTpl");
+  var expLayout = document.getElementById("expLayout");
+  var expScope = document.getElementById("expScope");
+  var expMetaCb = document.getElementById("expIncludeMeta");
+  var expMetaHidden = document.getElementById("expIncludeMetaVal");
+  var expZipPreview = document.getElementById("expZipPreview");
+  var expFilePreview = document.getElementById("expFilePreview");
+
+  function renderTpl(tpl, map, fallback) {
+    var raw = (tpl || "").trim() || fallback;
+    var out = raw.replace(/\{([^{}]{1,20})\}/g, function (_, k) {
+      return Object.prototype.hasOwnProperty.call(map, k) ? String(map[k]) : "";
+    });
+    out = out.replace(/[-_＋+]{2,}/g, function (m) { return m.charAt(0); });
+    out = out.replace(/^[\s\-_＋+·]+|[\s\-_＋+·]+$/g, "");
+    out = out.replace(/[<>:"/\\|?*]+/g, "_");
+    return out || fallback;
+  }
+
+  function updateExportPreview() {
+    if (!expZipPreview || !expFilePreview) return;
+    if (expMetaCb && expMetaHidden) {
+      expMetaHidden.value = expMetaCb.checked ? "1" : "0";
+    }
+    var cnt = expScope && expScope.value === "approved" ? expSample.count_approved : expSample.count_all;
+    var zipCtx = {
+      "班级": expSample.class_name,
+      "任务": expSample.title,
+      "人数": cnt,
+      "日期": expSample.date
+    };
+    var zipStem = renderTpl(
+      expZipInput ? expZipInput.value : "",
+      zipCtx,
+      expSample.class_name + "_" + expSample.title + "_产物汇总"
+    );
+    expZipPreview.textContent = /\.zip$/i.test(zipStem) ? zipStem : (zipStem + ".zip");
+
+    var fileCtx = {
+      "班级": expSample.class_name,
+      "任务": expSample.title,
+      "日期": expSample.date,
+      "学号": expSample.student_id,
+      "姓名": expSample.name,
+      "说明": expSample.note,
+      "原文件名": expSample.orig_stem,
+      "序号": "1"
+    };
+    var fileTplVal = expFileInput ? expFileInput.value.trim() : "";
+    var fileName = fileTplVal
+      ? (renderTpl(fileTplVal, fileCtx, expSample.orig_stem) + expSample.orig_ext)
+      : (expSample.orig_stem + expSample.orig_ext);
+    var layoutVal = expLayout ? expLayout.value : "folder";
+    var withMeta = expMetaCb ? expMetaCb.checked : true;
+    var folderName = expSample.student_id + "_" + expSample.name;
+    if (layoutVal === "flat") {
+      expFilePreview.textContent = fileName + (withMeta ? "  （另含 汇总表.csv）" : "  （纯净产物包）");
+    } else {
+      var prefix = withMeta ? ("产物/" + folderName + "/") : (folderName + "/");
+      expFilePreview.textContent = prefix + fileName;
+    }
+  }
+
+  if (toggleExpBtn && expPanel) {
+    toggleExpBtn.addEventListener("click", function () {
+      var open = expPanel.hidden;
+      expPanel.hidden = !open;
+      toggleExpBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      toggleExpBtn.classList.toggle("is-active", open);
+      if (open) {
+        updateExportPreview();
+        expPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    });
+  }
+
+  [expFileInput, expZipInput].forEach(function (el) {
+    if (el) el.addEventListener("input", updateExportPreview);
+  });
+  [expLayout, expScope, expMetaCb].forEach(function (el) {
+    if (el) el.addEventListener("change", updateExportPreview);
+  });
+
+  document.addEventListener("click", function (ev) {
+    var setBtn = ev.target.closest("[data-set-target]");
+    if (setBtn) {
+      var t1 = document.getElementById(setBtn.getAttribute("data-set-target"));
+      if (t1) {
+        t1.value = setBtn.getAttribute("data-set-val") || "";
+        t1.focus();
+        updateExportPreview();
+      }
+      return;
+    }
+    var insBtn = ev.target.closest("[data-insert-target]");
+    if (insBtn) {
+      var t2 = document.getElementById(insBtn.getAttribute("data-insert-target"));
+      var val = insBtn.getAttribute("data-insert-val") || "";
+      if (t2) {
+        var start = typeof t2.selectionStart === "number" ? t2.selectionStart : t2.value.length;
+        var end = typeof t2.selectionEnd === "number" ? t2.selectionEnd : t2.value.length;
+        t2.value = t2.value.slice(0, start) + val + t2.value.slice(end);
+        t2.focus();
+        if (typeof t2.setSelectionRange === "function") {
+          t2.setSelectionRange(start + val.length, start + val.length);
+        }
+        updateExportPreview();
+      }
+    }
+  });
+
+  updateExportPreview();
+})();
+</script>
+{% endblock %}
